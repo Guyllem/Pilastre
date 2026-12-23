@@ -8,7 +8,7 @@
     "dev": "vite",
     "types": "tsc --noEmit",
     "test": "vitest run --project unitaires",
-    "test:navigateur": "vite build && vitest run --project navigateur",
+    "test:navigateur": "vite build && vitest run --project navigateur --project navigateur-mesures",
     "construire": "tsc --noEmit && vite build"
   },
   "dependencies": {

@@ -35,6 +35,11 @@ function livrerALaRacine(): Plugin {
   };
 }
 
+/** Elles mesurent du temps ou du son : elles passent seules, sinon la charge des autres tests les fausse. */
+const MESURES = ['tests/navigateur/fluidite.test.ts', 'tests/navigateur/son.test.ts'];
+
+const DELAIS_DU_NAVIGATEUR = { testTimeout: 60_000, hookTimeout: 30_000 };
+
 export default defineConfig({
   plugins: [joindreLesLicences(), viteSingleFile({ outputFileName: NOM_DU_JEU }), livrerALaRacine()],
   build: { target: 'es2022', emptyOutDir: true },
@@ -51,10 +56,20 @@ export default defineConfig({
         test: {
           name: 'navigateur',
           include: ['tests/navigateur/**/*.test.ts'],
-          testTimeout: 60_000,
-          hookTimeout: 30_000,
-          maxWorkers: 4,
+          exclude: MESURES,
+          ...DELAIS_DU_NAVIGATEUR,
+          maxWorkers: 2,
+          maxConcurrency: 4,
           sequence: { groupOrder: 1 },
+        },
+      },
+      {
+        test: {
+          name: 'navigateur-mesures',
+          include: MESURES,
+          ...DELAIS_DU_NAVIGATEUR,
+          maxWorkers: 1,
+          sequence: { groupOrder: 2 },
         },
       },
     ],
