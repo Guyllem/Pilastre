@@ -104,6 +104,43 @@ test('sans stockage, la partie et les scores survivent en mémoire tant que la f
   }
 });
 
+describe('stockage plein', () => {
+  /** Boîte qui n'accepte qu'un certain nombre de caractères, comme le quota d'un navigateur. */
+  class BoiteEtroite extends BoiteEnMemoire {
+    place: number;
+
+    constructor(place: number) {
+      super();
+      this.place = place;
+    }
+
+    override setItem(cle: string, valeur: string): void {
+      const occupee = [...this.contenu].reduce((somme, [c, v]) => somme + (c === cle ? 0 : c.length + v.length), 0);
+      if (occupee + cle.length + valeur.length > this.place) throw new Error('plein');
+      super.setItem(cle, valeur);
+    }
+  }
+
+  test('s’il ne reste pas de quoi enregistrer une partie, le joueur est prévenu dès l’accueil', () => {
+    expect(new Stockage(new BoiteEtroite(400), 'a').disponible).toBe(false);
+    expect(new Stockage(new BoiteEtroite(200_000), 'a').disponible).toBe(true);
+  });
+
+  test('s’il se remplit en cours de route, rien n’est perdu tant que la fenêtre reste ouverte', () => {
+    const boite = new BoiteEtroite(200_000);
+    const stockage = new Stockage(boite, 'a');
+    stockage.ecrireReglages({ musique: 0.1, effets: 0.2, animationsReduites: false });
+    stockage.prendreLaMain();
+    boite.place = 0;
+    const partie = Partie.nouvelle(3).exporter();
+    expect(stockage.ecrirePartie(partie)).toBe(true);
+    expect(stockage.disponible).toBe(false);
+    expect(stockage.lirePartie()).toEqual(partie);
+    expect(stockage.lireReglages().musique).toBe(0.1);
+    expect(stockage.aLaMain).toBe(true);
+  });
+});
+
 describe('le jeu ouvert dans deux fenêtres', () => {
   test('une fenêtre oubliée n’écrase pas la partie continuée ailleurs', () => {
     const oubliee = new Stockage(boite, 'a');

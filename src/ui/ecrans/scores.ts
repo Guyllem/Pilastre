@@ -48,7 +48,8 @@ export class EcranScores {
       el(
         'div',
         {},
-        el(
+        meilleures.length === 0 && el('p', { texte: 'Aucune partie n’a encore marqué de point.' }),
+        meilleures.length > 0 && el(
           'table',
           {},
           el('caption', { texte: meilleures.length > 1 ? `Les ${meilleures.length} meilleures parties` : 'La meilleure partie' }),

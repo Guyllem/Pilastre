@@ -30,6 +30,10 @@ type Utilisation =
 
 const INTERVALLE_DE_SAUVEGARDE = 1;
 const MEMOIRE_DU_CLIC = 0.3;
+
+/** Un second appui aussi proche du premier, en millisecondes et en pixels, n'est que la fin d'un double-clic. */
+const DOUBLE_CLIC = { delai: 500, distance: 24 };
+
 const VITESSE_CLAVIER_MIN = 4.5;
 const VITESSE_CLAVIER_MAX = 13;
 
@@ -75,10 +79,12 @@ export class Application {
   #partie: Partie | null = null;
   #recordAvant = 0;
   #recordAnnonce = false;
-  #dialogues = 0;
+  /** Dialogues ouverts, du plus ancien au plus récent ; chacun sait se refermer. */
+  #dialogues: (() => void)[] = [];
   #regles: ContenuDesRegles | null = null;
   #utilisation: Utilisation | null = null;
   #clicEnAttente = 0;
+  #clicSurUnBouton: { instant: number; x: number; y: number } | null = null;
   #avantSauvegarde = INTERVALLE_DE_SAUVEGARDE;
   #avantFin: number | null = null;
   #derniereDate: number | null = null;
@@ -105,7 +111,7 @@ export class Application {
       annuler: () => this.#annulerLaVisee(),
     });
     this.#fin = new EcranFin(dessin, {
-      rejouer: () => this.#commencer(),
+      rejouer: () => this.#demanderUneNouvellePartie(),
       accueil: () => this.#allerALAccueil(),
       scores: () => this.#montrerLesScores(),
     });
@@ -135,7 +141,7 @@ export class Application {
 
   /** Vrai quand le joueur a la main : ni dialogue ouvert, ni partie finie. */
   get #joue(): boolean {
-    return this.#ecran === 'partie' && this.#dialogues === 0 && this.#partie !== null && !this.#partie.finie;
+    return this.#ecran === 'partie' && this.#dialogues.length === 0 && this.#partie !== null && !this.#partie.finie;
   }
 
   /* ---------- Boucle ---------- */
@@ -167,10 +173,11 @@ export class Application {
       if (this.#utilisation) this.#avancerLUtilisation(dt, partie);
       else this.#avancerLaPartie(dt, partie);
     }
-    this.#jeu.avancer(dt);
+    const pause = this.#dialogues.length > 0;
+    this.#jeu.avancer(pause ? 0 : dt);
     this.#fin.avancer(dt);
     this.#placerLaPartie();
-    this.#scenePartie.avancer(dt);
+    this.#scenePartie.avancer(pause ? 0 : dt);
     if (this.#avantFin !== null) {
       this.#avantFin -= dt;
       if (this.#avantFin <= 0) this.#montrerLaFin(partie);
@@ -298,13 +305,13 @@ export class Application {
     }
     this.#confirmer({
       titre: 'Commencer une nouvelle partie ?',
-      texte: `La partie en cours s’arrêtera là. Ses ${accorder(enCours.score, 'point')} iront au tableau des scores.`,
+      texte: `La partie en cours s’arrêtera là, avec ${accorder(enCours.score, 'point')}.`,
       oui: 'Nouvelle partie',
       non: 'Garder ma partie',
       genre: 'principal',
       action: () => {
         this.#stockage.prendreLaMain();
-        this.#inscrire(Partie.reprendre(enCours));
+        this.#inscrire(Partie.reprendre(this.#stockage.lirePartie() ?? enCours));
         this.#commencer();
       },
     });
@@ -369,12 +376,13 @@ export class Application {
     this.#avantSauvegarde = INTERVALLE_DE_SAUVEGARDE;
     const partie = this.#partie;
     if (!partie || partie.finie || this.#dispossede) return;
-    if (!this.#stockage.ecrirePartie(partie.exporter()) && !this.#stockage.aLaMain) this.#cederLaMain();
+    if (!this.#stockage.ecrirePartie(partie.exporter())) this.#cederLaMain();
   }
 
   #cederLaMain(): void {
     if (this.#dispossede || this.#ecran !== 'partie' || !this.#partie || this.#partie.finie) return;
     this.#dispossede = true;
+    this.#fermerLesDialogues();
     this.#annulerLaVisee();
     this.#ouvrir({
       titre: 'La partie continue ailleurs',
@@ -418,6 +426,7 @@ export class Application {
   #choisirUnObjet(objet: Objet): void {
     const partie = this.#partie;
     if (!this.#joue || !partie) return;
+    this.#clicEnAttente = 0;
     this.#jeu.zone.focus({ preventScroll: true });
     if (this.#utilisation) {
       const { phase, objet: enCours } = this.#utilisation;
@@ -435,11 +444,13 @@ export class Application {
     }
     if (objet === 'onde') {
       if (partie.utiliserOnde()) this.#traiter(partie);
+      else this.#refuser(objet, 'L’onde secoue déjà la boîte');
       return;
     }
     this.#utilisation = { objet, phase: 'visee' };
     this.#scenePartie.visee = objet;
-    this.#scenePartie.cible = this.#pointeur ? this.#scenePartie.astreSous(this.#pointeur.x, this.#pointeur.y) : null;
+    const survole = this.#pointeur && this.#scenePartie.astreSous(this.#pointeur.x, this.#pointeur.y);
+    this.#scenePartie.cible = survole ?? cibleInitiale(partie.astres);
     this.#jeu.viser(objet);
     this.#son.jouer({ type: 'choisir' });
   }
@@ -504,16 +515,21 @@ export class Application {
   /* ---------- Dialogues ---------- */
 
   #ouvrir(options: Parameters<typeof ouvrirDialogue>[0]): void {
-    this.#dialogues++;
     this.#touches.clear();
-    ouvrirDialogue({
+    this.#clicEnAttente = 0;
+    const fermer = ouvrirDialogue({
       ...options,
       ferme: () => {
-        this.#dialogues--;
+        this.#dialogues = this.#dialogues.filter((autre) => autre !== fermer);
         options.ferme?.();
-        if (this.#dialogues === 0 && this.#ecran === 'partie') this.#jeu.zone.focus({ preventScroll: true });
+        if (this.#dialogues.length === 0 && this.#ecran === 'partie') this.#jeu.zone.focus({ preventScroll: true });
       },
     });
+    this.#dialogues.push(fermer);
+  }
+
+  #fermerLesDialogues(): void {
+    for (const fermer of this.#dialogues.toReversed()) fermer();
   }
 
   #ouvrirLaPause(): void {
@@ -582,9 +598,7 @@ export class Application {
       action: () => {
         this.#stockage.toutEffacer();
         this.#partie = null;
-        for (const dialogue of document.querySelectorAll('dialog')) dialogue.remove();
-        this.#dialogues = 0;
-        this.#regles = null;
+        this.#fermerLesDialogues();
         this.#reglages = this.#stockage.lireReglages();
         this.#appliquerLesReglages();
         this.#quitterLaVisee();
@@ -601,7 +615,7 @@ export class Application {
       contenu: [paragraphe(texte)],
       actions: [
         { texte: oui, genre, action },
-        { texte: non, genre: 'neutre' },
+        { texte: non, prudent: true },
       ],
       quitter: () => undefined,
     });
@@ -617,7 +631,7 @@ export class Application {
   /* ---------- Entrées ---------- */
 
   #ecouter(): void {
-    const { zone, element } = this.#jeu;
+    const { element } = this.#jeu;
     window.addEventListener('resize', () => this.#mesurer());
     this.#mouvementReduit.addEventListener('change', () => this.#appliquerLesReglages());
 
@@ -626,15 +640,14 @@ export class Application {
       this.#pointeur = null;
       this.#sceneAccueil.suivre(null);
     });
-    zone.addEventListener('pointerdown', (e) => {
+    element.addEventListener('pointerdown', (e) => {
       this.#suivreLePointeur(e);
-      if (e.button !== 0 || e.pointerType !== 'mouse' || !this.#joue) return;
-      this.#agirSurLaZone();
+      if (e.button === 0 && e.pointerType === 'mouse') this.#agirSurLaBoite(e);
     });
-    zone.addEventListener('pointerup', (e) => {
-      if (e.pointerType === 'mouse' || !this.#joue) return;
+    element.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse') return;
       this.#suivreLePointeur(e);
-      this.#agirSurLaZone();
+      this.#agirSurLaBoite(e);
     });
     element.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -656,7 +669,9 @@ export class Application {
       window.addEventListener(geste, () => this.#son.reveiller(), { capture: true });
     }
     document.addEventListener('click', (e) => {
-      if ((e.target as Element).closest('button, input')) this.#son.jouer({ type: 'bouton' });
+      if (!(e.target as Element).closest('button, input')) return;
+      this.#son.jouer({ type: 'bouton' });
+      this.#clicSurUnBouton = { instant: performance.now(), x: e.clientX, y: e.clientY };
     });
 
     document.addEventListener('visibilitychange', () => {
@@ -677,11 +692,11 @@ export class Application {
   #suivreLePointeur(e: PointerEvent): void {
     this.#pointeur = { x: e.clientX, y: e.clientY };
     if (this.#ecran === 'accueil') {
-      const surLaPile = this.#dialogues === 0 && e.target instanceof Node && this.#accueil.pile.contains(e.target);
+      const surLaPile = this.#dialogues.length === 0 && e.target instanceof Node && this.#accueil.pile.contains(e.target);
       this.#sceneAccueil.suivre(this.#pointeur, surLaPile);
       return;
     }
-    if (!this.#joue || !this.#partie) return;
+    if (!this.#joue || !this.#partie || surUneCommande(e)) return;
     if (this.#utilisation?.phase === 'visee') {
       this.#scenePartie.cible = this.#scenePartie.astreSous(e.clientX, e.clientY);
     } else if (!this.#utilisation) {
@@ -689,13 +704,22 @@ export class Application {
     }
   }
 
-  #agirSurLaZone(): void {
+  /** On vise dans toute la fenêtre : un clic compte donc partout, sauf sur les boutons. */
+  #agirSurLaBoite(e: PointerEvent): void {
+    if (!this.#joue || surUneCommande(e) || this.#finitUnDoubleClic(e)) return;
     if (this.#utilisation?.phase === 'visee') this.#lancer();
     else if (!this.#utilisation) this.#lacher();
   }
 
+  /** Vrai si un bouton se trouvait là il y a un instant : il a disparu entre les deux clics d'un double-clic. */
+  #finitUnDoubleClic({ timeStamp, clientX, clientY }: PointerEvent): boolean {
+    const clic = this.#clicSurUnBouton;
+    if (!clic || timeStamp - clic.instant > DOUBLE_CLIC.delai) return false;
+    return Math.hypot(clientX - clic.x, clientY - clic.y) < DOUBLE_CLIC.distance;
+  }
+
   #surTouche(e: KeyboardEvent): void {
-    if (this.#dialogues > 0 || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (this.#dialogues.length > 0 || e.ctrlKey || e.altKey || e.metaKey) return;
     if (this.#ecran !== 'partie') {
       if (e.code === 'Escape' && this.#ecran === 'scores') this.#allerALAccueil();
       if (this.#ecran === 'accueil' && document.activeElement === document.body && ['Enter', 'Space', 'ArrowDown'].includes(e.code)) {
@@ -709,6 +733,7 @@ export class Application {
 
     if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
+      if (e.repeat) return;
       if (this.#utilisation?.phase === 'visee' && e.code === 'Escape') this.#annulerLaVisee();
       else this.#ouvrirLaPause();
       return;
@@ -765,6 +790,11 @@ export class Application {
 
 function densite(): number {
   return Math.min(2, window.devicePixelRatio || 1);
+}
+
+/** Vrai au-dessus d'un bouton ou de la consigne : la souris n'y vise plus la boîte. */
+function surUneCommande(e: PointerEvent): boolean {
+  return e.target instanceof Element && e.target.closest('button, .consigne') !== null;
 }
 
 function zoneDe(element: HTMLElement) {

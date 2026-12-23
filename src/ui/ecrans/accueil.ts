@@ -22,10 +22,16 @@ export class EcranAccueil {
   /** Case dans laquelle le canvas dessine la pile. */
   readonly pile = el('div', { classe: 'accueil-pile' });
   readonly #menu = el('nav', { classe: 'menu', 'aria-label': 'Menu principal' });
-  readonly #alerte = el('p', { classe: 'accueil-alerte', hidden: true });
+  readonly #alerte = el('p', {
+    classe: 'accueil-alerte',
+    hidden: true,
+    texte: 'Ce navigateur refuse d’enregistrer des données : la partie et les scores seront perdus à la fermeture.',
+  });
   readonly #nomDAstre = el('p', { classe: 'nom-astre', 'aria-hidden': 'true' });
   readonly #pluton: Vignette;
   readonly #actions: Actions;
+  /** Score de la partie proposée à la reprise ; `undefined` avant le premier affichage. */
+  #scoreEnCours: number | null | undefined;
 
   constructor(dessin: DessinAstres, actions: Actions) {
     this.#actions = actions;
@@ -49,8 +55,21 @@ export class EcranAccueil {
     );
   }
 
-  /** Met le menu à jour : on propose de reprendre quand une partie attend. */
+  /**
+   * Met le menu à jour : on propose de reprendre quand une partie attend. Les boutons ne sont refaits que
+   * s'ils changent : une autre fenêtre qui joue ne doit ni leur prendre le focus, ni avaler un clic.
+   */
   rafraichir(scoreEnCours: number | null, stockageDisponible: boolean): void {
+    this.#alerte.hidden = stockageDisponible;
+    const avant = this.#scoreEnCours;
+    this.#scoreEnCours = scoreEnCours;
+    if (avant === scoreEnCours) return;
+    const detail = this.#menu.querySelector('.principal small');
+    if (detail && scoreEnCours !== null) detail.textContent = accorder(scoreEnCours, 'point');
+    else this.#composerLeMenu(scoreEnCours);
+  }
+
+  #composerLeMenu(scoreEnCours: number | null): void {
     const { reprendre, nouvelle, scores, regles, reglages } = this.#actions;
     const bouton = (texte: string, classe: string, click: () => void, detail?: string) =>
       el('button', { type: 'button', classe, sur: { click } }, el('span', { texte }), detail ? el('small', { texte: detail }) : null);
@@ -65,9 +84,6 @@ export class EcranAccueil {
       bouton('Règles', 'lien', regles),
       bouton('Réglages', 'lien', reglages),
     );
-    this.#alerte.hidden = stockageDisponible;
-    this.#alerte.textContent =
-      'Ce navigateur refuse d’enregistrer des données : la partie et les scores seront perdus à la fermeture.';
   }
 
   /** Donne le focus à l'action principale. */

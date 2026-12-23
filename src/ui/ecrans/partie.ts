@@ -9,21 +9,24 @@ import { ALLUMETTE, ICONES } from '../icones.ts';
 import { accorder, nombre } from '../texte.ts';
 
 /** Nom et effet de chaque objet, partagés par l'écran de jeu et les règles. */
-export const TEXTES_DES_OBJETS: Record<Objet, { nom: string; article: string; effet: string; consigne: string }> = {
+export const TEXTES_DES_OBJETS: Record<Objet, { nom: string; court: string; article: string; effet: string; consigne: string }> = {
   meteorite: {
     nom: 'Météorite',
+    court: 'météorite',
     article: 'une météorite',
     effet: 'Détruit l’astre de ton choix.',
-    consigne: 'Choisis l’astre à détruire',
+    consigne: 'Quel astre détruire ?',
   },
   etoile: {
     nom: 'Étoile filante',
+    court: 'étoile',
     article: 'une étoile filante',
     effet: 'Fait grandir l’astre de ton choix d’un niveau.',
-    consigne: 'Choisis l’astre à faire grandir',
+    consigne: 'Quel astre faire grandir ?',
   },
   onde: {
     nom: 'Onde gravitationnelle',
+    court: 'onde',
     article: 'une onde gravitationnelle',
     effet: 'Secoue toute la boîte pour débloquer des fusions.',
     consigne: '',
@@ -69,7 +72,8 @@ export class EcranPartie {
   readonly #bandeau = el('p', { classe: 'bandeau', role: 'status' });
   readonly #commandes: HTMLElement[];
   #affiche = { score: 0, cible: 0 };
-  #plusGrand: Niveau | 0 = 0;
+  /** Plus grand astre mis en avant dans l'ordre des fusions ; `null` avant le premier affichage. */
+  #plusGrand: Niveau | 0 | null = null;
   /** Annonces à montrer l'une après l'autre ; la première est à l'écran. */
   #annonces: string[] = [];
   #depuisLAnnonce = 0;
@@ -78,6 +82,7 @@ export class EcranPartie {
     const liste = el('ol', { classe: 'fusions', 'aria-label': 'Ordre des fusions, du plus petit au plus grand' });
     for (const niveau of TOUS_LES_NIVEAUX) {
       const vignette = new Vignette(dessin, niveau);
+      vignette.element.title = fiche(niveau).nom;
       const ligne = el('li', { style: `--rang:${niveau - 1}` }, vignette.element, el('span', { classe: 'fusions-nom', texte: fiche(niveau).nom }));
       this.#fusions.set(niveau, { ligne, vignette });
       liste.append(ligne);
@@ -125,7 +130,8 @@ export class EcranPartie {
   /** Remet l'écran sur l'état d'une partie, sans animation. */
   montrer(partie: Partie, record: number): void {
     this.#affiche = { score: partie.score, cible: partie.score };
-    this.#plusGrand = 0;
+    this.#plusGrand = null;
+    for (const { element } of Object.values(this.#objets)) element.classList.remove('gagne', 'refuse');
     this.#taireLesAnnonces();
     this.viser(null);
     this.rafraichir(partie, record);
@@ -146,7 +152,7 @@ export class EcranPartie {
       for (const [niveau, { ligne, vignette }] of this.#fusions) {
         ligne.classList.toggle('atteint', niveau <= atteint);
         ligne.classList.toggle('plus-grand', niveau === atteint);
-        if (niveau === atteint && this.#plusGrand !== 0) vignette.ressentir('joie', 2);
+        if (niveau === atteint && this.#plusGrand) vignette.ressentir('joie', 2);
       }
       this.#plusGrand = atteint;
     }
@@ -163,7 +169,7 @@ export class EcranPartie {
     const { points, objet } = partie.prochainPalier;
     const depart = pointsDuPalierPrecedent(points);
     this.#palierTexte.textContent = objet
-      ? `${TEXTES_DES_OBJETS[objet].nom} à ${accorder(points, 'point')}`
+      ? `Prochaine ${TEXTES_DES_OBJETS[objet].court} à ${accorder(points, 'point')}`
       : 'Réserves pleines';
     this.#palierJauge.style.setProperty('--avancement', String(Math.min(1, (partie.score - depart) / (points - depart))));
   }

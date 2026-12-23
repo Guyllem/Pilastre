@@ -29,10 +29,9 @@ test('les règles s’affichent à la première partie seulement, et restent con
   await expect.poll(() => page.getByRole('dialog', { name: 'Comment jouer' }).isVisible()).toBe(true);
   await page.getByRole('button', { name: 'C’est parti' }).click();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Accueil' }).click();
-  await page.getByRole('button', { name: 'Jouer' }).or(page.getByRole('button', { name: /Reprendre/ })).first().click();
-  await page.waitForTimeout(300);
-  expect(await page.getByRole('dialog').count()).toBe(0);
+  await page.getByRole('button', { name: 'Recommencer' }).click();
+  await page.waitForTimeout(400);
+  expect(await page.getByRole('dialog').count(), 'une seconde partie commence sans les règles').toBe(0);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Règles' }).click();
   expect(await page.getByRole('dialog', { name: 'Comment jouer' }).isVisible()).toBe(true);

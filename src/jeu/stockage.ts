@@ -34,21 +34,26 @@ export class BoiteEnMemoire implements Boite {
 /**
  * Toutes les données du jeu, gardées dans le navigateur.
  *
- * Aucune méthode ne lève d'exception. Si le navigateur refuse d'enregistrer, le jeu garde tout en
- * mémoire et `disponible` permet de prévenir le joueur.
+ * Aucune méthode ne lève d'exception. Si le navigateur refuse d'enregistrer, au démarrage ou plus tard,
+ * le jeu garde tout en mémoire et `disponible` permet de prévenir le joueur.
  *
  * Un double-clic de trop ouvre le jeu dans deux fenêtres. Une seule « a la main » sur la partie en
  * cours : l'autre ne peut plus l'écraser avec un état ancien.
  */
 export class Stockage {
-  readonly disponible: boolean;
-  readonly #boite: Boite;
   readonly #session: string;
+  #boite: Boite;
+  #disponible: boolean;
 
   constructor(boite: Boite | null, session: string) {
     this.#session = session;
-    this.disponible = boite !== null && accepteDEcrire(boite);
-    this.#boite = this.disponible ? boite! : new BoiteEnMemoire();
+    this.#disponible = boite !== null && accepteDEcrire(boite);
+    this.#boite = this.#disponible ? boite! : new BoiteEnMemoire();
+  }
+
+  /** Faux quand rien ne survivra à la fermeture de la fenêtre. */
+  get disponible(): boolean {
+    return this.#disponible;
   }
 
   get aLaMain(): boolean {
@@ -64,9 +69,11 @@ export class Stockage {
     return partie?.finie ? null : partie;
   }
 
-  /** Enregistre la partie en cours. Rend `false` si une autre fenêtre a la main, ou si le navigateur refuse. */
+  /** Enregistre la partie en cours. Rend `false`, sans rien écrire, si une autre fenêtre a la main. */
   ecrirePartie(partie: SauvegardePartie): boolean {
-    return this.aLaMain && this.#ecrire(CLES.partie, partie);
+    if (!this.aLaMain) return false;
+    this.#ecrire(CLES.partie, partie);
+    return true;
   }
 
   effacerPartie(): void {
@@ -77,16 +84,16 @@ export class Stockage {
     return lirePalmares(this.#lire(CLES.palmares));
   }
 
-  ecrirePalmares(palmares: Palmares): boolean {
-    return this.#ecrire(CLES.palmares, palmares);
+  ecrirePalmares(palmares: Palmares): void {
+    this.#ecrire(CLES.palmares, palmares);
   }
 
   lireReglages(): Reglages {
     return lireReglages(this.#lire(CLES.reglages));
   }
 
-  ecrireReglages(reglages: Reglages): boolean {
-    return this.#ecrire(CLES.reglages, reglages);
+  ecrireReglages(reglages: Reglages): void {
+    this.#ecrire(CLES.reglages, reglages);
   }
 
   get reglesVues(): boolean {
@@ -109,13 +116,25 @@ export class Stockage {
     }
   }
 
-  #ecrire(cle: string, valeur: unknown): boolean {
+  #ecrire(cle: string, valeur: unknown): void {
+    const texte = JSON.stringify(valeur);
     try {
-      this.#boite.setItem(cle, JSON.stringify(valeur));
-      return true;
+      this.#boite.setItem(cle, texte);
     } catch {
-      return false;
+      this.#passerEnMemoire();
+      this.#boite.setItem(cle, texte);
     }
+  }
+
+  /** Le navigateur n'accepte plus rien, souvent faute de place : la suite se joue sur une copie. */
+  #passerEnMemoire(): void {
+    const copie = new BoiteEnMemoire();
+    for (const cle of Object.values(CLES)) {
+      const valeur = this.#lire(cle);
+      if (valeur !== null) copie.setItem(cle, JSON.stringify(valeur));
+    }
+    this.#boite = copie;
+    this.#disponible = false;
   }
 
   #oublier(cle: string): void {
@@ -127,9 +146,12 @@ export class Stockage {
   }
 }
 
+/** Plus que la plus lourde des parties : un navigateur presque plein accepterait un essai trop court. */
+const POIDS_D_ESSAI = 20_000;
+
 function accepteDEcrire(boite: Boite): boolean {
   try {
-    boite.setItem(`${PREFIXE}essai`, '1');
+    boite.setItem(`${PREFIXE}essai`, '1'.repeat(POIDS_D_ESSAI));
     boite.removeItem(`${PREFIXE}essai`);
     return true;
   } catch {

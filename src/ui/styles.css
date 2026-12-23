@@ -254,14 +254,19 @@ kbd {
 
 /* ---------- Accueil ---------- */
 
-.accueil {
+/* Une étiquette pleine fenêtre, bordée de son double filet. */
+.accueil,
+.scores {
   position: absolute;
   inset: clamp(12px, 2.6vmin, 26px);
   display: grid;
-  grid-template-columns: minmax(330px, 38%) 1fr;
   border: var(--filet);
   outline: 1px solid var(--papier);
   outline-offset: 4px;
+}
+
+.accueil {
+  grid-template-columns: minmax(330px, 38%) 1fr;
 }
 
 .accueil-texte {
@@ -367,36 +372,38 @@ kbd {
 
 .partie {
   --boite: calc((100dvh - 16px) * var(--proportions));
-  --ecart: clamp(10px, 2vw, 36px);
-  --cote: clamp(140px, calc((100vw - 24px - var(--boite)) / 2 - 2 * var(--ecart)), 264px);
+  --ecart: clamp(14px, 3vw, 44px);
+  --cote: clamp(140px, (100vw - 24px - var(--boite)) / 2 - var(--ecart), 272px);
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template: auto auto minmax(0, 1fr) / 1fr var(--cote) minmax(0, var(--boite)) var(--cote) 1fr;
+  grid-template: auto auto minmax(0, 1fr) / var(--cote) minmax(0, var(--boite)) var(--cote);
   grid-template-areas:
-    '. score zone pause .'
-    '. score zone ensuite .'
-    '. fusions zone objets .';
+    'score zone pause'
+    'score zone ensuite'
+    'fusions zone objets';
+  justify-content: center;
   column-gap: var(--ecart);
   padding: 8px 12px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.partie.en-visee {
+  cursor: crosshair;
 }
 
 .zone-jeu {
   grid-area: zone;
-  cursor: pointer;
-  touch-action: none;
 }
 
 .zone-jeu:focus-visible {
   outline: none;
 }
 
-.en-visee .zone-jeu {
-  cursor: crosshair;
-}
-
 .panneau-score {
   grid-area: score;
+  align-self: start;
   padding-top: clamp(10px, 3vh, 34px);
   text-align: right;
 }
@@ -433,8 +440,9 @@ kbd {
   padding-bottom: clamp(14px, 4.4vh, 46px);
 }
 
+/* Jamais moins de 16 px : en dessous, on ne reconnaît plus personne. */
 .fusions li {
-  --taille: calc(1.95vh * pow(1.135, var(--rang)));
+  --taille: max(1.95vh * pow(1.135, var(--rang)), 16px * pow(1.085, var(--rang)));
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -443,6 +451,15 @@ kbd {
   color: var(--papier-doux);
   opacity: 0.62;
   transition: opacity 0.4s;
+}
+
+/* Le cerceau d'Uranus et les flammes du Soleil débordent de leur disque : on leur fait de la place. */
+.fusions li:nth-child(8) {
+  margin-block: calc(var(--taille) * 0.18);
+}
+
+.fusions li:nth-child(11) {
+  margin-top: calc(var(--taille) * 0.14);
 }
 
 .fusions li.atteint {
@@ -492,6 +509,7 @@ kbd {
 .panneau-objets {
   grid-area: objets;
   align-self: end;
+  container-type: inline-size;
   padding-bottom: clamp(14px, 4.4vh, 46px);
 }
 
@@ -618,6 +636,31 @@ kbd {
   }
 }
 
+/* Colonne étroite : le nom passe sous l'icône, et la touche n'a plus sa place. */
+@container (max-width: 267px) {
+  .objet {
+    grid-template: auto auto / 40px 1fr;
+    grid-template-areas:
+      'icone allumettes'
+      'nom nom';
+    gap: 2px 10px;
+    padding: 6px 8px 8px;
+  }
+
+  .objet-icone {
+    width: 40px;
+    height: 40px;
+  }
+
+  .objet-nom {
+    font-size: clamp(0.8125rem, 8.6cqi, 0.9375rem);
+  }
+
+  .objet kbd {
+    display: none;
+  }
+}
+
 /* La jauge du prochain palier est une allumette couchée : la flamme avance vers sa tête. */
 .palier {
   margin-top: clamp(8px, 2vh, 20px);
@@ -626,6 +669,16 @@ kbd {
 .palier-texte {
   color: var(--papier-doux);
   font-size: 0.9375rem;
+}
+
+/* Toujours deux lignes dans une colonne étroite : les boutons ne sautent pas d'un palier à l'autre. */
+@container (max-width: 267px) {
+  .palier-texte {
+    align-content: end;
+    min-height: 2lh;
+    font-size: clamp(0.8125rem, 7.4cqi, 0.9375rem);
+    line-height: 1.35;
+  }
 }
 
 .palier-jauge {
@@ -682,21 +735,27 @@ kbd {
   translate: 0 0;
 }
 
+/* Une seule ligne, tout en haut : elle ne doit jamais cacher l'astre qui déborde. */
 .consigne {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 10px 22px;
-  margin-top: 6px;
-  padding: 10px 20px 14px;
-  border: var(--filet);
+  gap: 14px;
+  padding: 4px 7px 7px 14px;
+  border: 2px solid var(--papier);
   background: var(--nuit);
-  font: 400 1.125rem/1.25 var(--titre);
+  font: 400 clamp(0.9375rem, 2.3vh, 1.125rem)/1.2 var(--titre);
+  cursor: default;
 }
 
 .consigne .bouton {
-  font-size: 1rem;
+  flex: none;
+  padding: 0.4em 0.8em 0.48em;
+  font-size: 0.9375rem;
+}
+
+.en-visee .bandeau {
+  align-self: end;
+  margin-bottom: 6vh;
 }
 
 /* ---------- Étiquettes : dialogues et fin de partie ---------- */
@@ -767,6 +826,33 @@ kbd {
   background: var(--nuit);
 }
 
+/* Tant qu'il reste du texte dessous, il se perd dans une trame et une flèche le dit. */
+.dialogue-suite {
+  display: none;
+}
+
+.large .dialogue-suite {
+  display: block;
+  align-self: center;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  color: var(--papier-doux);
+  rotate: -90deg;
+}
+
+.large .dialogue-actions:has(.dialogue-suite:not([hidden]))::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100%;
+  height: 42px;
+  background:
+    radial-gradient(circle, var(--nuit) 2.2px, transparent 2.7px) 0 0 / 6px 6px,
+    linear-gradient(transparent, var(--nuit));
+  mask: linear-gradient(transparent, #000 85%);
+  pointer-events: none;
+}
+
 .etroit .dialogue-actions {
   flex-direction: column;
 }
@@ -815,9 +901,14 @@ kbd {
   padding: 0;
 }
 
-.fin.record h2,
+.fin.triomphe h2,
 .fin-ecart.battu {
   color: var(--jaune);
+}
+
+.fin-raison {
+  margin-top: 6px;
+  color: var(--papier-doux);
 }
 
 .fin-score {
@@ -839,25 +930,21 @@ kbd {
 }
 
 .fin .dialogue-actions {
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 14px;
+  gap: clamp(8px, 2.6vw, 14px);
 }
 
 .fin .bouton {
-  padding-inline: 1em;
-  font-size: 1.125rem;
+  padding-inline: clamp(0.55em, 2.6vw, 1em);
+  font-size: clamp(0.9375rem, 4vw, 1.125rem);
 }
 
 /* ---------- Scores ---------- */
 
 .scores {
-  position: absolute;
-  inset: 0;
-  display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  width: min(1080px, 100%);
-  margin-inline: auto;
-  padding: clamp(10px, 3vh, 34px) clamp(14px, 3vw, 40px) 0;
+  padding: clamp(8px, 2.6vh, 28px) max(clamp(10px, 3vw, 40px), (100% - 1040px) / 2) 0;
 }
 
 .scores-tete {
@@ -914,9 +1001,10 @@ kbd {
   font: 400 1.25rem/1 var(--titre);
 }
 
+/* Assez grand pour que chacun garde son détail, avec la place des anneaux de Saturne. */
 .scores-astre .vignette {
-  width: 30px;
-  margin-right: 16px;
+  width: clamp(34px, 4.6vh, 42px);
+  margin: 0 28px 0 10px;
   vertical-align: middle;
 }
 
@@ -1138,11 +1226,51 @@ input[role='switch']:checked::before {
   translate: 28px 0;
 }
 
+@media (max-height: 780px) and (min-aspect-ratio: 11/10) {
+  .regles-etapes {
+    gap: 12px;
+  }
+
+  .regle-image {
+    margin-bottom: 2px;
+  }
+
+  .regles-objets {
+    gap: 6px;
+  }
+
+  .regles-cote > * + * {
+    margin-top: 8px;
+  }
+
+  .regles-cote > * + h3 {
+    margin-top: 14px;
+  }
+
+  .regles-touches div {
+    padding-block: 0.16em;
+  }
+
+  .large .dialogue-actions {
+    margin-top: 14px;
+    padding-block: 10px 16px;
+  }
+}
+
 /* ---------- Petites hauteurs, en paysage ---------- */
 
 @media (max-height: 620px) and (min-aspect-ratio: 11/10) {
+  /* Retiré de la vue seulement : un lecteur d'écran doit encore pouvoir le dire. */
   .fusions-nom {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .fusions {
+    padding-bottom: 12px;
   }
 
   .objet {
@@ -1161,6 +1289,23 @@ input[role='switch']:checked::before {
 
   .allumettes {
     height: 17px;
+  }
+
+  @container (max-width: 267px) {
+    .objet {
+      grid-template-columns: 28px 1fr;
+      gap: 1px 10px;
+      padding: 3px 8px 5px;
+    }
+
+    .objet-icone {
+      width: 28px;
+      height: 28px;
+    }
+
+    .objet-nom {
+      font-size: clamp(0.8125rem, 8.6cqi, 0.9375rem);
+    }
   }
 
   .ensuite {
@@ -1196,9 +1341,15 @@ input[role='switch']:checked::before {
     margin-top: 6px;
   }
 
+  .menu .bouton {
+    padding-inline: 1em;
+    font-size: 1.25rem;
+    white-space: nowrap;
+  }
+
   .menu .bouton small {
-    display: inline;
-    margin-left: 0.6em;
+    margin-top: 0.1em;
+    font-size: 0.8125rem;
   }
 
   .lien {
@@ -1207,35 +1358,23 @@ input[role='switch']:checked::before {
   }
 }
 
-/* ---------- Petites fenêtres presque carrées : le nom de l'objet passe sous son icône ---------- */
-
-@media (max-width: 780px) and (min-aspect-ratio: 11/10) {
-  .objet {
-    grid-template: auto auto / 28px 1fr;
-    grid-template-areas:
-      'icone allumettes'
-      'nom nom';
-    gap: 1px 10px;
-    padding: 3px 8px 5px;
+/* Fenêtre très basse, comme un quart d'écran : tout le menu doit rester à portée. */
+@media (max-height: 460px) and (min-aspect-ratio: 11/10) {
+  .logo {
+    width: min(100%, 44vh);
   }
 
-  .objet-icone {
-    width: 28px;
-    height: 28px;
-  }
-
-  .objet-nom {
-    font-size: 0.8125rem;
-  }
-
-  .objet kbd {
-    display: none;
+  .accueil-texte {
+    gap: 8px;
+    padding-block: 10px;
   }
 
   .ensuite-place {
-    height: 56px;
+    height: 46px;
   }
+}
 
+@media (max-width: 780px) and (min-aspect-ratio: 11/10) {
   .score {
     flex-direction: column;
     align-items: flex-end;
@@ -1292,9 +1431,14 @@ input[role='switch']:checked::before {
     font-size: clamp(1.875rem, 8vw, 3rem);
   }
 
+  .record {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+
   .ensuite {
     display: flex;
-    align-items: stretch;
+    align-self: start;
     width: auto;
     margin: 0;
   }
@@ -1306,7 +1450,7 @@ input[role='switch']:checked::before {
 
   .ensuite-place {
     width: 62px;
-    height: 58px;
+    height: 62px;
   }
 
   .pause {
@@ -1323,15 +1467,32 @@ input[role='switch']:checked::before {
   }
 
   .fusions li {
-    --taille: calc(min(3.1vw, 17px) * pow(1.1, var(--rang)));
+    --taille: calc(min(4.3vw, 22px) * pow(1.065, var(--rang)));
+  }
+
+  .fusions li:nth-child(n) {
+    margin-block: 0;
+  }
+
+  .fusions li:nth-child(9) {
+    margin-inline: calc(var(--taille) * 0.36);
+  }
+
+  .fusions li:nth-child(11) {
+    margin-inline: calc(var(--taille) * 0.14);
   }
 
   .fusions .vignette {
     margin: 0;
   }
 
+  /* Retiré de la vue seulement : un lecteur d'écran doit encore pouvoir le dire. */
   .fusions-nom {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .panneau-objets {
@@ -1348,6 +1509,7 @@ input[role='switch']:checked::before {
     grid-template-areas:
       'icone allumettes'
       'nom nom';
+    gap: 2px 12px;
     padding: 6px 5px 8px 6px;
   }
 
@@ -1385,6 +1547,10 @@ input[role='switch']:checked::before {
 @media (max-width: 520px) {
   .scores-date {
     font-size: 0.8125rem;
+  }
+
+  .scores-astre .vignette {
+    margin: 0 14px 0 8px;
   }
 
   .scores-astre span:last-child {

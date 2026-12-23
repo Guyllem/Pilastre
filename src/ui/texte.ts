@@ -23,7 +23,7 @@ export function dateDePartie(date: number): string {
   const instant = new Date(date);
   const jour = instant.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
   const heure = instant.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  return `${jour} à ${heure}`;
+  return `${jour} à\u00a0${heure}`;
 }
 
 export function phraseEcart(ecart: Ecart): string {

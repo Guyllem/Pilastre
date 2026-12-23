@@ -37,7 +37,7 @@ const bandeau = (page: Jeu['page']) => page.locator('.bandeau').innerText();
 test.concurrent('météorite à la souris : on choisit, on clique, l’astre disparaît',
   avec(situation(QUATRE_ASTRES), async (page, expect) => {
     await page.getByRole('button', { name: /^Météorite/ }).click();
-    await expect.poll(() => consigne(page).innerText()).toContain('Choisis l’astre à détruire');
+    await expect.poll(() => consigne(page).innerText()).toContain('Quel astre détruire ?');
     await cliquerSur(page, 3.8, HAUTEUR - 1.1);
     const partie = await attendrePartie(page, (p) => p.objets.meteorite === 0);
     expect(niveaux(partie)).toEqual([3, 4, 5]);

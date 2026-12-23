@@ -32,7 +32,7 @@ export class ContenuDesRegles {
           { classe: 'regles-etapes' },
           etape([astre(4, 40), signe('+'), astre(4, 40), signe('='), astre(5, 52)], 'Lâche les astres dans la boîte. Deux identiques qui se touchent n’en font plus qu’un, plus grand.'),
           etape([astre(11, 50), signe('+'), astre(11, 50), signe('='), el('span', { classe: 'regle-nova', dessin: ICONES.supernova })], 'Il y en a onze, de Pluton au Soleil. Deux Soleils réunis finissent en supernova.'),
-          etape([el('span', { classe: 'regle-grattoir' }, astre(3, 34), astre(6, 54), astre(2, 28))], 'Un astre qui reste 2 secondes au-dessus du grattoir, et la partie est perdue.'),
+          etape([el('span', { classe: 'regle-grattoir' }, astre(3, 34), astre(6, 54), astre(2, 28))], 'Un astre qui touche le grattoir pendant 2 secondes, et la partie est perdue.'),
         ),
         el(
           'div',
@@ -57,7 +57,8 @@ export class ContenuDesRegles {
             { classe: 'regles-touches' },
             el('div', {}, el('dt', { texte: 'Viser' }), el('dd', {}, 'souris, ou ', touche('←'), ' ', touche('→'))),
             el('div', {}, el('dt', { texte: 'Lâcher' }), el('dd', {}, 'clic, ou ', touche('Espace'))),
-            el('div', {}, el('dt', { texte: 'Objets' }), el('dd', {}, 'clic, ou ', touche('1'), ' ', touche('2'), ' ', touche('3'))),
+            el('div', {}, el('dt', { texte: 'Prendre un objet' }), el('dd', {}, 'clic, ou ', touche('1'), ' ', touche('2'), ' ', touche('3'))),
+            el('div', {}, el('dt', { texte: 'Choisir sa cible' }), el('dd', {}, 'clic, ou flèches et ', touche('Entrée'))),
             el('div', {}, el('dt', { texte: 'Pause, annuler' }), el('dd', {}, touche('Échap'))),
           ),
         ),

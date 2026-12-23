@@ -105,6 +105,18 @@ test('abandonner une partie demande confirmation et garde son score', async () =
   expect((await lirePalmares(page))!.meilleures.map((m) => m.score)).toEqual([87]);
 });
 
+test('une touche Entrée de trop n’abandonne pas la partie en cours', async () => {
+  jeu = await ouvrir({ profil, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': situation(QUATRE_ASTRES, { score: 87 }) } });
+  const { page } = jeu;
+  await page.getByRole('button', { name: 'Nouvelle partie' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog', { name: 'Commencer une nouvelle partie ?' }).waitFor();
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  expect((await lirePartie(page))!.score).toBe(87);
+  expect(await page.locator('.accueil').isVisible()).toBe(true);
+});
+
 test('un accueil resté ouvert suit la partie jouée dans l’autre fenêtre', async () => {
   jeu = await ouvrir({ profil, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': situation(QUATRE_ASTRES, { score: 40 }) } });
   const accueil = jeu.page;

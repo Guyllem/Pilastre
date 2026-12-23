@@ -63,6 +63,18 @@ test('effacer les données demande confirmation, puis remet tout à zéro', asyn
   expect(await page.locator('.scores-vide').innerText()).toContain('Aucune partie terminée');
 });
 
+test('une touche Entrée de trop n’efface rien : le focus attend sur « Garder mes données »', async () => {
+  jeu = await ouvrir({ donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': situation(QUATRE_ASTRES, { score: 60 }) } });
+  const { page } = jeu;
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  await page.getByRole('button', { name: 'Tout effacer' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog', { name: 'Effacer toutes les données ?' }).waitFor();
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog', { name: 'Effacer toutes les données ?' }).waitFor({ state: 'detached' });
+  expect((await lirePartie(page))!.score).toBe(60);
+});
+
 test('effacer depuis la pause ramène à un accueil neuf et jouable', async () => {
   jeu = await ouvrir({ donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': situation(QUATRE_ASTRES) } });
   const { page } = jeu;

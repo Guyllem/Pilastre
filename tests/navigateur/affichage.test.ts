@@ -10,7 +10,7 @@ function debordements(selecteur: string): string[] {
   const nom = (e: Element) => `${e.tagName.toLowerCase()}.${e.className} « ${(e.textContent ?? '').trim().slice(0, 24)} »`;
   const problemes: string[] = [];
   for (const e of document.querySelectorAll(`${selecteur}, ${selecteur} *`)) {
-    if (e.closest('svg, .vignette, .lecture, .bandeau')) continue;
+    if (e.closest('svg, .vignette, .bandeau') || getComputedStyle(e).clipPath !== 'none') continue;
     const { left, top, right, bottom, width, height } = e.getBoundingClientRect();
     if (width === 0 || height === 0) continue;
     const defile = e.closest('.scores-contenu, dialog, .fin');
@@ -35,8 +35,26 @@ function chevauchements(selecteurs: string[]): string[] {
   );
 }
 
+/** Défauts de l'ordre des fusions : astre trop petit, voisins qui se recouvrent, nom perdu pour un lecteur d'écran. */
+function defautsDesFusions(): string[] {
+  const lignes = [...document.querySelectorAll<HTMLElement>('.fusions li')];
+  const disques = lignes.map((ligne) => ligne.querySelector('.vignette')!.getBoundingClientRect());
+  return lignes.flatMap((ligne, i) => {
+    const problemes: string[] = [];
+    const [ici, suivant] = [disques[i]!, disques[i + 1]];
+    if (ici.width < 15) problemes.push(`trop petit : ${ligne.textContent} (${ici.width.toFixed(1)} px)`);
+    if (getComputedStyle(ligne.querySelector('.fusions-nom')!).display === 'none') problemes.push(`nom perdu : ${ligne.textContent}`);
+    if (suivant) {
+      const distance = Math.hypot(suivant.x + suivant.width / 2 - ici.x - ici.width / 2, suivant.y + suivant.height / 2 - ici.y - ici.height / 2);
+      if (distance < (ici.width + suivant.width) / 2 - 0.5) problemes.push(`recouvert : ${ligne.textContent}`);
+    }
+    return problemes;
+  });
+}
+
 const TAILLES = [
-  [2560, 1300], [1920, 950], [1366, 640], [1024, 700], [900, 560], [800, 480], [640, 480], [700, 900], [420, 800], [360, 640],
+  [2560, 1300], [1920, 950], [1080, 920], [1000, 800], [840, 740], [1366, 640], [1024, 700], [900, 560], [960, 410], [800, 480],
+  [640, 480], [700, 900], [420, 800], [360, 640],
 ] as const;
 
 /** Partie bien remplie, scores à cinq chiffres et libellé de palier le plus long : le cas le plus encombré. */
@@ -57,6 +75,11 @@ test.concurrent.for([
   ['réglages', 'dialog', ouvrirDialogue('Réglages')],
   ['scores', '.scores', ouvrirDialogue('Scores')],
   ['partie', '.partie', jouerOuReprendre],
+  ['visée', '.partie', async (page: Page) => {
+    await jouerOuReprendre(page);
+    await page.keyboard.press('2');
+    await page.waitForSelector('.consigne:not([hidden])');
+  }],
   ['pause', 'dialog', async (page: Page) => {
     await jouerOuReprendre(page);
     await page.keyboard.press('Escape');
@@ -80,9 +103,103 @@ test.concurrent.for([
     expect(await page.evaluate(debordements, selecteur), `${largeur} × ${hauteur}`).toEqual([]);
     if (selecteur === '.partie') {
       expect(await page.evaluate(chevauchements, PANNEAUX), `${largeur} × ${hauteur}`).toEqual([]);
+      expect(await page.evaluate(defautsDesFusions), `ordre des fusions en ${largeur} × ${hauteur}`).toEqual([]);
       expect((await cadre(page)).echelle, `taille de la boîte en ${largeur} × ${hauteur}`).toBeGreaterThan(18);
     }
   }
   expect(jeu.plaintes).toEqual([]);
+  await jeu.fermer();
+});
+
+test.concurrent('passer d’un palier au suivant ne fait pas bouger les boutons d’objets', async ({ expect }) => {
+  const hauteurs = new Map<string, number[]>();
+  for (const score of [0, 260, 610, 1060, 9700]) {
+    const jeu = await ouvrir({ donnees: { ...DONNEES, 'pilastre.partie': { ...boitePleine(), score, palier: [0, 260, 610, 1060].indexOf(score) } } });
+    await jouerOuReprendre(jeu.page);
+    for (const [largeur, hauteur] of TAILLES) {
+      await jeu.page.setViewportSize({ width: largeur, height: hauteur });
+      const { height } = (await jeu.page.locator('.palier').boundingBox())!;
+      const cle = `${largeur} × ${hauteur}`;
+      hauteurs.set(cle, [...(hauteurs.get(cle) ?? []), Math.round(height)]);
+    }
+    await jeu.fermer();
+  }
+  for (const [cle, mesures] of hauteurs) expect(new Set(mesures).size, `${cle} : ${mesures}`).toBe(1);
+});
+
+test.concurrent('une partie neuve n’éclaire aucun astre dans l’ordre des fusions', async ({ expect }) => {
+  const jeu = await ouvrir({ donnees: { ...DONNEES, 'pilastre.partie': auBordDeLaDefaite({ score: 12480 }) } });
+  const { page } = jeu;
+  await jouerOuReprendre(page);
+  expect(await page.locator('.fusions .plus-grand').innerText()).toBe('Jupiter');
+  await page.waitForSelector('.fin:not([hidden])');
+  await page.waitForTimeout(900);
+  await page.getByRole('button', { name: 'Rejouer' }).click();
+  await page.locator('.fin').waitFor({ state: 'hidden' });
+  expect(await page.locator('.fusions .atteint, .fusions .plus-grand').count()).toBe(0);
+  await jeu.fermer();
+});
+
+test.concurrent('l’écran de fin dit pourquoi la partie s’arrête, et garde ses couleurs quand le record tombe', async ({ expect }) => {
+  const apparences: unknown[] = [];
+  for (const record of [99_999, 1]) {
+    const meilleures = [{ ...DONNEES['pilastre.palmares'].meilleures[0]!, score: record }];
+    const jeu = await ouvrir({
+      donnees: { ...DONNEES, 'pilastre.palmares': { ...DONNEES['pilastre.palmares'], meilleures }, 'pilastre.partie': auBordDeLaDefaite({ score: 480 }) },
+    });
+    await jouerOuReprendre(jeu.page);
+    const fin = jeu.page.locator('.fin:not([hidden])');
+    await fin.waitFor();
+    expect(await fin.innerText()).toContain('Un astre a touché le grattoir pendant 2 secondes');
+    expect(await fin.locator('h2').innerText()).toBe(record === 1 ? 'Nouveau record' : 'La boîte déborde');
+    apparences.push(await fin.evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).marginTop]));
+    await jeu.fermer();
+  }
+  expect(apparences[1]).toEqual(apparences[0]);
+});
+
+test.concurrent('scores : des parties jouées sans un point ne laissent pas un tableau vide', async ({ expect }) => {
+  const palmares = { meilleures: [], stats: { ...DONNEES['pilastre.palmares'].stats, parties: 1, points: 0 } };
+  const jeu = await ouvrir({ donnees: { ...DONNEES, 'pilastre.palmares': palmares } });
+  await jeu.page.getByRole('button', { name: 'Scores' }).click();
+  expect(await jeu.page.locator('.scores').innerText()).toContain('Aucune partie n’a encore marqué de point');
+  expect(await jeu.page.locator('.scores table').count()).toBe(0);
+  await jeu.fermer();
+});
+
+test.concurrent('fin de partie : les trois actions restent sur une ligne, et les flèches les parcourent', async ({ expect }) => {
+  const jeu = await ouvrir({ donnees: { ...DONNEES, 'pilastre.partie': auBordDeLaDefaite({ score: 12480 }) } });
+  const { page } = jeu;
+  await jouerOuReprendre(page);
+  await page.waitForSelector('.fin:not([hidden])');
+  const actions = page.locator('.fin .dialogue-actions button');
+  for (const [largeur, hauteur] of TAILLES) {
+    await page.setViewportSize({ width: largeur, height: hauteur });
+    const lignes = await actions.evaluateAll((boutons) => boutons.map((b) => Math.round(b.getBoundingClientRect().top)));
+    expect(new Set(lignes).size, `${largeur} × ${hauteur}`).toBe(1);
+  }
+  const ici = () => page.evaluate(() => document.activeElement?.textContent);
+  expect(await ici()).toBe('Rejouer');
+  await page.keyboard.press('ArrowRight');
+  expect(await ici()).toBe('Scores');
+  await page.keyboard.press('ArrowDown');
+  expect(await ici()).toBe('Accueil');
+  await page.keyboard.press('ArrowLeft');
+  expect(await ici()).toBe('Scores');
+  await jeu.fermer();
+});
+
+test.concurrent('règles : tout tient en 1280 × 720 ; sinon un repère annonce la suite, puis s’efface en bas', async ({ expect }) => {
+  const jeu = await ouvrir({ largeur: 1280, hauteur: 720, donnees: DONNEES });
+  const { page } = jeu;
+  await page.getByRole('button', { name: 'Règles' }).click();
+  const dialogue = page.locator('dialog');
+  expect(await dialogue.evaluate((d) => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(0);
+  expect(await page.locator('.dialogue-suite').isVisible()).toBe(false);
+
+  await page.setViewportSize({ width: 420, height: 800 });
+  await expect.poll(() => page.locator('.dialogue-suite').isVisible()).toBe(true);
+  await dialogue.evaluate((d) => d.scrollTo(0, d.scrollHeight));
+  await expect.poll(() => page.locator('.dialogue-suite').isVisible()).toBe(false);
   await jeu.fermer();
 });

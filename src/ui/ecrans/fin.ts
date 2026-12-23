@@ -48,7 +48,18 @@ export class EcranFin {
       el(
         'div',
         { classe: 'fin-etiquette' },
-        el('div', { classe: 'dialogue-page' }, this.#vignette.element, this.#titre, this.#score, this.#ecart, this.#rang, this.#astre, actions),
+        el(
+          'div',
+          { classe: 'dialogue-page' },
+          this.#vignette.element,
+          this.#titre,
+          el('p', { classe: 'fin-raison', texte: 'Un astre a touché le grattoir pendant 2 secondes.' }),
+          this.#score,
+          this.#ecart,
+          this.#rang,
+          this.#astre,
+          actions,
+        ),
       ),
     );
   }
@@ -58,14 +69,14 @@ export class EcranFin {
     const record = ecart.type === 'battu' || ecart.type === 'premier';
     this.#vignette.changer(plusGrand);
     this.#vignette.ressentir('joie', record ? 60 : 3);
-    this.#titre.textContent = record ? 'Nouveau record' : 'La boîte est pleine';
+    this.#titre.textContent = record ? 'Nouveau record' : 'La boîte déborde';
     this.#score.replaceChildren(nombre(partie.score), el('span', { texte: partie.score >= 2 ? ' points' : ' point' }));
     this.#ecart.textContent = phraseEcart(ecart);
     this.#rang.textContent = record ? '' : rangEnToutesLettres(rang);
     this.#rang.hidden = this.#rang.textContent === '';
     this.#ecart.classList.toggle('battu', record);
     this.#astre.textContent = phraseApogee(plusGrand, supernovas);
-    this.element.classList.toggle('record', record);
+    this.element.classList.toggle('triomphe', record);
     this.element.hidden = false;
     this.#depuis = 0;
     this.#rejouer.focus({ preventScroll: true });
