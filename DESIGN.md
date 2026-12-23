@@ -150,11 +150,11 @@ Une palette d'imprimeur, courte et chaude sur fond sombre. La source est `src/re
 **Character:** Galindo est irrégulière et ronde, comme un lettrage d'emballage. Kiwi Maru, à empattements doux, porte les phrases. Les deux polices sont embarquées dans le fichier, en une seule graisse chacune.
 
 ### Hierarchy
-- **Display** : le score en cours. En fin de partie, il monte à `clamp(2.75rem, 8vh, 4.25rem)`.
+- **Display** : le score en cours, sans jamais dépasser 28 % de la largeur de sa colonne : six chiffres y tiennent. En fin de partie, il monte à `clamp(2.75rem, 8vh, 4.25rem)`.
 - **Headline** : titre d'un dialogue. Celui des scores va jusqu'à 2.75rem.
 - **Title** : boutons et sous-titres. Les liens du menu sont à 1.5rem.
 - **Body** : phrases, consignes, lignes de tableau.
-- **Label** : précisions, dates, texte du prochain palier, souvent en papier doux.
+- **Label** : précisions, dates, texte du prochain palier, souvent en papier doux. Celui du palier rétrécit avec sa colonne (`min(0.9375rem, 5.1cqi)`) pour tenir sur une ligne.
 
 ### Named Rules
 **La règle des deux voix.** Galindo pour ce qui se repère (titres, boutons, nombres, touches, noms d'objets), Kiwi Maru pour ce qui se lit. Pas de gras simulé : l'insistance passe par Galindo ou par le jaune.
@@ -174,7 +174,7 @@ Il n'y a pas d'échelle d'espacement fixe : les marges suivent la fenêtre avec 
 - **Colonne d'objets de 267px ou moins** : le nom de l'objet passe sous l'icône.
 - **Texte long** : le bouton du dialogue reste collé en bas ; un fondu tramé et une flèche signalent la suite.
 
-**La règle de la boîte dégagée.** Rien ne recouvre un astre qui déborde. Les messages courts se posent tout en haut, sur une ligne.
+**La règle de la boîte dégagée.** Rien ne recouvre un astre qui déborde ni celui que tient le satellite. Les messages courts se posent tout en haut, sur une ligne ; en une colonne, ils couvrent un instant le record.
 
 ## Elevation & Depth
 
