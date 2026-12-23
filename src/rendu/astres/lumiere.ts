@@ -2,7 +2,7 @@ import { ENCRES, type Encre } from '../encres.ts';
 import { epaisseurTrait, finessePour } from './echelle.ts';
 import { TOUR, borner, hasard, tracerRuban, type Point } from './geometrie.ts';
 import type { Surface } from './surfaces/surface.ts';
-import { tracerTrame } from './trames.ts';
+import { tracerTrame } from '../trames.ts';
 
 /** Bord extérieur du trait, juste à l'intérieur du disque de collision. */
 export const BORD = 0.992;

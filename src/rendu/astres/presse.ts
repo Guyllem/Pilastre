@@ -1,24 +1,9 @@
-import { ENCRES, type Encre } from '../encres.ts';
+import { ENCRES, SURIMPRESSIONS, type Couleur, type Encre, type Surimpression } from '../encres.ts';
 import { finessePour, type Finesse } from './echelle.ts';
 import { tourner, type Point } from './geometrie.ts';
 
-type Couleur = 'jaune' | 'vermillon' | 'bleu';
-
 /** Les quatre passages sous presse d'une étiquette. */
 export type Plaque = Couleur | 'trait';
-
-interface Surimpression {
-  readonly dessous: Couleur;
-  readonly dessus: Couleur;
-  readonly donne: Encre;
-}
-
-/** Ce que donnent deux encres l'une sur l'autre. */
-export const SURIMPRESSIONS: readonly Surimpression[] = [
-  { dessous: 'jaune', dessus: 'vermillon', donne: 'orange' },
-  { dessous: 'jaune', dessus: 'bleu', donne: 'vert' },
-  { dessous: 'vermillon', dessus: 'bleu', donne: 'brun' },
-];
 
 /** Écart de chaque plaque au plus fort d'une naissance, en fraction du rayon. */
 const ECARTS: Readonly<Record<Plaque, Point>> = {

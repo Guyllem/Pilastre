@@ -1,7 +1,8 @@
 import { DELAI_DEFLAGRATION, HAUTEUR, LARGEUR } from '../jeu/constantes.ts';
 import type { Niveau } from '../jeu/niveaux.ts';
 import { accelerer, borner, depasser, freiner, melanger, portion } from './courbes.ts';
-import { ENCRES, type Encre } from './encres.ts';
+import { ENCRES, SURIMPRESSIONS, type Couleur, type Encre } from './encres.ts';
+import { tracerTrame } from './trames.ts';
 
 /** Animation passagère, dessinée dans le repère du monde. */
 export interface Effet {
@@ -51,6 +52,16 @@ export const ENCRES_DES_ASTRES: Record<Niveau, readonly Encre[]> = {
   11: ['jaune', 'orange', 'vermillon', 'papier'],
 };
 
+/** Couronne de points de trame, d'une même grosseur, autour d'un centre. */
+function couronner(chemin: CanvasPath, x: number, y: number, rayon: number, point: number, ecart: number, tour = 0): void {
+  const nombre = Math.round((2 * Math.PI * rayon) / ecart);
+  for (let i = 0; i < nombre; i++) {
+    const a = ((i + tour) / nombre) * Math.PI * 2;
+    chemin.moveTo(x + Math.cos(a) * rayon + point, y + Math.sin(a) * rayon);
+    chemin.arc(x + Math.cos(a) * rayon, y + Math.sin(a) * rayon, point, 0, Math.PI * 2);
+  }
+}
+
 /** Couronne de points de trame qui s'écarte d'une fusion en s'amenuisant. */
 export function anneauDeTrame(x: number, y: number, rayon: number, encre: Encre, ampleur: number): Effet {
   const rangs = 1 + Math.round(ampleur * 2);
@@ -63,13 +74,7 @@ export function anneauDeTrame(x: number, y: number, rayon: number, encre: Encre,
       for (let rang = 0; rang < rangs; rang++) {
         const r = rayon * (1.02 + ecart * (0.32 + ampleur * 0.5)) + rang * 0.24;
         const point = (0.1 + ampleur * 0.07) * (1 - t) * (1 - rang * 0.25);
-        if (point < 0.012) continue;
-        const nombre = Math.round((2 * Math.PI * r) / 0.34);
-        for (let i = 0; i < nombre; i++) {
-          const a = ((i + (rang % 2) / 2) / nombre) * Math.PI * 2;
-          ctx.moveTo(x + Math.cos(a) * r + point, y + Math.sin(a) * r);
-          ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, point, 0, Math.PI * 2);
-        }
+        if (point >= 0.012) couronner(ctx, x, y, r, point, 0.34, (rang % 2) / 2);
       }
       ctx.fill();
     },
@@ -233,72 +238,133 @@ export function rides(duree: number): Effet {
   };
 }
 
-/** Deux Soleils réunis s'effondrent : le cœur se tasse en blanchissant et aspire des traits d'encre. */
+/** Direction dans laquelle chaque encre s'échappe quand elle n'est plus calée. */
+const FUITES: Readonly<Record<Couleur, number>> = { jaune: -2.6, vermillon: -0.5, bleu: 1.57 };
+
+/**
+ * Deux Soleils réunis s'effondrent : le cœur se tasse en aspirant des traits d'encre, et ses trois
+ * encres se décalent de plus en plus en tournoyant. L'éclat les remettra d'aplomb.
+ */
 export function effondrement(x: number, y: number): Effet {
-  const coeur = [
-    [ENCRES.vermillon, 2.9, 0.62],
-    [ENCRES.orange, 2.6, 0.5],
-    [ENCRES.jaune, 2.3, 0.4],
-    [ENCRES.papier, 0.9, 0.3],
-  ] as const;
   return {
     duree: DELAI_DEFLAGRATION,
     dessiner(ctx, t) {
       ctx.translate(x, y);
-      ctx.strokeStyle = ENCRES.paille;
-      ctx.lineCap = 'round';
-      for (let i = 0; i < 18; i++) {
-        const p = portion(t, (i % 3) * 0.12, 0.76 + (i % 3) * 0.12);
-        if (p <= 0 || p >= 1) continue;
-        const angle = i * 2.4;
-        const loin = melanger(7.2, 0.7, accelerer(p));
-        const long = 0.5 + 1.5 * p;
-        ctx.lineWidth = 0.05 + 0.09 * p;
+      aspirer(ctx, t);
+      const rayon = melanger(2.9, 0.85, accelerer(portion(t, 0, 0.95))) * (1 + Math.sin(t * 90) * 0.05 * t);
+      const ecart = 0.12 + 0.5 * freiner(t);
+      const centre = (encre: Couleur) => {
+        const angle = FUITES[encre] + t * 5;
+        return [Math.cos(angle) * ecart, Math.sin(angle) * ecart] as const;
+      };
+      const disque = (encre: Couleur) => {
         ctx.beginPath();
-        ctx.moveTo(Math.cos(angle) * loin, Math.sin(angle) * loin);
-        ctx.lineTo(Math.cos(angle) * (loin + long), Math.sin(angle) * (loin + long));
-        ctx.stroke();
-      }
-      const frisson = 1 + Math.sin(t * 90) * 0.05 * t;
-      for (const [encre, avant, apres] of coeur) {
-        ctx.fillStyle = encre;
-        ctx.beginPath();
-        ctx.arc(0, 0, melanger(avant, apres, accelerer(portion(t, 0, 0.9))) * frisson, 0, Math.PI * 2);
+        ctx.arc(...centre(encre), rayon, 0, Math.PI * 2);
+      };
+      for (const encre of ['bleu', 'vermillon', 'jaune'] as const) {
+        disque(encre);
+        couronner(ctx, ...centre(encre), rayon + 0.14, 0.1, 0.27);
+        couronner(ctx, ...centre(encre), rayon + 0.36, 0.055, 0.27, 0.5);
+        ctx.fillStyle = ENCRES[encre];
         ctx.fill();
       }
+      for (const { dessous, dessus, donne } of SURIMPRESSIONS) {
+        ctx.save();
+        disque(dessous);
+        ctx.clip();
+        disque(dessus);
+        ctx.fillStyle = ENCRES[donne];
+        ctx.fill();
+        ctx.restore();
+      }
+      for (const encre of ['jaune', 'vermillon', 'bleu'] as const) {
+        disque(encre);
+        ctx.clip();
+      }
+      ctx.fillStyle = ENCRES.papier;
+      ctx.fillRect(-4, -4, 8, 8);
     },
   };
 }
 
-/** Éclat de supernova : des étoiles d'encre plates qui s'ouvrent l'une après l'autre, puis se vident. */
+/** Traits d'encre qui filent vers le cœur de l'effondrement. */
+function aspirer(ctx: CanvasRenderingContext2D, t: number): void {
+  ctx.strokeStyle = ENCRES.paille;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 18; i++) {
+    const p = portion(t, (i % 3) * 0.12, 0.76 + (i % 3) * 0.12);
+    if (p <= 0 || p >= 1) continue;
+    const angle = i * 2.4;
+    const loin = melanger(7.2, 0.7, accelerer(p));
+    const long = 0.5 + 1.5 * p;
+    ctx.lineWidth = 0.05 + 0.09 * p;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * loin, Math.sin(angle) * loin);
+    ctx.lineTo(Math.cos(angle) * (loin + long), Math.sin(angle) * (loin + long));
+    ctx.stroke();
+  }
+}
+
+/** Une feuille de l'éclat ; sa plaque arrive décalée de `ecart`, en unités du monde. */
+interface Feuille {
+  readonly encre: Encre;
+  readonly debut: number;
+  readonly taille: number;
+  readonly branches: number;
+  readonly ecart: readonly [x: number, y: number];
+}
+
+const FEUILLES: readonly Feuille[] = [
+  { encre: 'bleu', debut: 0, taille: 9.4, branches: 14, ecart: [0.25, 1.15] },
+  { encre: 'vermillon', debut: 0, taille: 9.5, branches: 14, ecart: [0.85, -0.6] },
+  { encre: 'orange', debut: 0.05, taille: 7.6, branches: 12, ecart: [-0.3, -0.65] },
+  { encre: 'jaune', debut: 0.1, taille: 5.8, branches: 11, ecart: [-0.8, -0.2] },
+  { encre: 'papier', debut: 0.15, taille: 3.9, branches: 10, ecart: [0, 0] },
+];
+
+/** Front qui ronge l'éclat depuis le centre : sa course, et la largeur sur laquelle l'encre se défait en points. */
+const FRONT = { course: 14.5, fondu: 3, pas: 0.5 };
+
+/**
+ * Éclat de supernova : des étoiles d'encre s'ouvrent l'une après l'autre, mal calées, et se calent
+ * d'un coup. Puis un front les ronge depuis le centre, jusqu'à ne laisser qu'une coquille.
+ */
 export function supernova(x: number, y: number): Effet {
-  const couches: readonly (readonly [encre: Encre, debut: number, taille: number, branches: number])[] = [
-    ['vermillon', 0, 9.5, 14],
-    ['orange', 0.05, 7.6, 12],
-    ['jaune', 0.1, 5.8, 11],
-    ['papier', 0.15, 3.9, 10],
-  ];
   return {
     duree: 1.7,
     dessiner(ctx, t) {
       ctx.translate(x, y);
-      for (const [encre, debut, taille, branches] of couches) {
+      const decalage = 1 - depasser(portion(t, 0.03, 0.24));
+      const front = FRONT.course * portion(t, 0.26, 1) ** 1.6;
+      for (const { encre, debut, taille, branches, ecart } of FEUILLES) {
         const ouverture = freiner(portion(t, debut, debut + 0.3));
-        const vide = accelerer(portion(t, 0.34 + debut, 0.86 + debut));
-        if (ouverture <= 0 || vide >= 1) continue;
+        if (ouverture <= 0) continue;
+        const rayon = taille * ouverture;
         ctx.save();
+        ctx.translate(ecart[0] * decalage, ecart[1] * decalage);
         ctx.beginPath();
-        eclat(ctx, taille * ouverture * (1 + vide * 0.22), branches, debut * 9 + t * 0.35);
+        eclat(ctx, rayon, branches, debut * 9 + t * 0.35);
         ctx.clip();
+        ctx.scale(rayon, rayon);
         ctx.fillStyle = ENCRES[encre];
         ctx.beginPath();
-        ctx.rect(-taille * 2, -taille * 2, taille * 4, taille * 4);
-        ctx.arc(0, 0, taille * 1.25 * vide, 0, Math.PI * 2, true);
+        evider(ctx, front / rayon, FRONT.fondu / rayon, FRONT.pas / rayon);
         ctx.fill();
         ctx.restore();
       }
     },
   };
+}
+
+/** Carré plein percé d'un trou central, dont le bord se défait en points ; en rayons de l'éclat. */
+function evider(chemin: CanvasPath, trou: number, fondu: number, pas: number): void {
+  if (trou < 1.5) chemin.rect(-1.5, -1.5, 3, 3);
+  if (trou <= 0) return;
+  if (trou < 1.5) chemin.arc(0, 0, trou, 0, Math.PI * 2, true);
+  tracerTrame(chemin, pas, (x, y) => {
+    const distance = Math.hypot(x, y);
+    return distance < trou + pas ? 2 * portion(distance, trou - fondu, trou) : 0;
+  });
 }
 
 function eclat(ctx: CanvasRenderingContext2D, rayon: number, branches: number, angle: number): void {

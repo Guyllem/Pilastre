@@ -55,6 +55,8 @@ export class ScenePartie {
   readonly #boite = new Boite();
   readonly #satellite = new Satellite();
   readonly #effets = new Effets();
+  /** Effets qui passent derrière les astres. */
+  readonly #effetsDeFond = new Effets();
   readonly #gouttes = new Gouttes();
   #cadre = new Cadre({ x: 0, y: 0, largeur: 800, hauteur: 900 });
   #zoneSuivant: Zone | null = null;
@@ -101,6 +103,7 @@ export class ScenePartie {
   montrer(partie: Partie): void {
     this.#partie = partie;
     this.#effets.vider();
+    this.#effetsDeFond.vider();
     this.#gouttes.vider();
     this.#fantomes = [];
     this.#sommeil = null;
@@ -168,6 +171,7 @@ export class ScenePartie {
     this.#chaleur += (partie.proximite - this.#chaleur) * (1 - Math.exp(-dt * 6));
     this.#danger = partie.danger;
     this.#effets.avancer(dt);
+    this.#effetsDeFond.avancer(dt);
     this.#gouttes.avancer(dt);
     for (const fantome of this.#fantomes) fantome.age += dt;
     this.#fantomes = this.#fantomes.filter((fantome) => fantome.age < DUREE_FANTOME);
@@ -201,6 +205,7 @@ export class ScenePartie {
     dansLeMonde(() => {
       const nettete = ctx.getTransform().a;
       this.#boite.dessiner(ctx, nettete, this.#chaleur, this.#danger, this.#temps);
+      this.#effetsDeFond.dessiner(ctx);
       if (!partie.finie && !this.visee && partie.courant !== null) this.#dessinerLaVisee(ctx, partie, partie.courant);
     });
 
@@ -298,7 +303,7 @@ export class ScenePartie {
         for (const vie of this.#vies.values()) vie.ressentir('surprise', 0.5);
         break;
       case 'onde':
-        this.#effets.ajouter(rides(DUREE_ONDE));
+        this.#effetsDeFond.ajouter(rides(DUREE_ONDE));
         for (const vie of this.#vies.values()) vie.ressentir('choc', DUREE_ONDE * 0.85);
         break;
       case 'objetGagne':

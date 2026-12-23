@@ -34,3 +34,19 @@ export const ENCRES = {
 } as const;
 
 export type Encre = keyof typeof ENCRES;
+
+/** Les trois encres de couleur que l'on superpose. */
+export type Couleur = 'jaune' | 'vermillon' | 'bleu';
+
+export interface Surimpression {
+  readonly dessous: Couleur;
+  readonly dessus: Couleur;
+  readonly donne: Encre;
+}
+
+/** Ce que donnent deux encres l'une sur l'autre. */
+export const SURIMPRESSIONS: readonly Surimpression[] = [
+  { dessous: 'jaune', dessus: 'vermillon', donne: 'orange' },
+  { dessous: 'jaune', dessus: 'bleu', donne: 'vert' },
+  { dessous: 'vermillon', dessus: 'bleu', donne: 'brun' },
+];

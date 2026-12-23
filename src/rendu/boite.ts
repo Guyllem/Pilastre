@@ -5,6 +5,10 @@ import { ENCRES } from './encres.ts';
 const PAROI = 0.26;
 const SOCLE = 0.56;
 const GRATTOIR = 0.3;
+
+/** Filet qui souligne le grattoir, exactement à la hauteur de la limite. */
+const FILET = 0.07;
+
 const PAS_DE_TRAME = 0.15;
 
 /**
@@ -80,9 +84,11 @@ function imprimerLeFond(echelle: number): HTMLCanvasElement {
   ctx.fillRect(0, -GRATTOIR, LARGEUR, HAUTEUR + GRATTOIR);
   tramer(ctx, 0, HAUTEUR - 3.4, LARGEUR, HAUTEUR, ENCRES.nuit, (y) => ((y - HAUTEUR + 3.4) / 3.4) * 0.075);
 
-  ctx.fillStyle = '#3A2A28';
+  ctx.fillStyle = ENCRES.brun;
   ctx.fillRect(0, -GRATTOIR, LARGEUR, GRATTOIR);
-  tramer(ctx, 0, -GRATTOIR, LARGEUR, 0, ENCRES.brun, () => 0.045);
+  tramer(ctx, 0, -GRATTOIR, LARGEUR, 0, ENCRES.nuitProfonde, () => 0.04);
+  ctx.fillStyle = ENCRES.vermillon;
+  ctx.fillRect(0, -FILET, LARGEUR, FILET);
 
   ctx.fillStyle = ENCRES.papier;
   ctx.fillRect(-PAROI, -GRATTOIR, PAROI, HAUTEUR + SOCLE + GRATTOIR);

@@ -1,8 +1,8 @@
 import type { Niveau } from '../../jeu/niveaux.ts';
-import { ENCRES } from '../encres.ts';
+import { ENCRES, SURIMPRESSIONS } from '../encres.ts';
 import { TOUR } from './geometrie.ts';
 import { BORD, eclairer, imprimerContour } from './lumiere.ts';
-import { SURIMPRESSIONS, ecartPlaque, type Plaque } from './presse.ts';
+import { ecartPlaque, type Plaque } from './presse.ts';
 import { SURFACES, imprimerSurface } from './surfaces/index.ts';
 
 const COULEURS = ['jaune', 'vermillon', 'bleu'] as const;
