@@ -54,6 +54,8 @@ npm run test:navigateur   # joue de vraies parties dans Chrome
 | `outils` | Bancs d'essai : équilibrage par joueurs simulés, planches des astres, écoute des sons |
 | `tests` | `unitaires` pour les règles, `navigateur` pour les parties réelles |
 
+Les décisions de conception sont dans `PRODUCT.md`, le système visuel (encres, typographie, famille d'astres) dans `DESIGN.md`.
+
 Les règles émettent des événements (`fusion`, `impact`, `fin`…) que le dessin et le son se contentent de suivre. Pour régler la difficulté : `src/jeu/constantes.ts`, `niveaux.ts` et `objets.ts`, puis `node outils/equilibrage.ts`.
 
 ## Crédits
