@@ -552,6 +552,7 @@ export class Application {
     if (!this.#joue || !partie) return;
     this.#annulerLaVisee();
     this.#enregistrer();
+    this.#suspendreUnBruitEnCours(partie);
     this.#ouvrir({
       titre: 'Pause',
       classe: 'etroit',
@@ -565,6 +566,14 @@ export class Application {
       ],
       quitter: () => undefined,
     });
+  }
+
+  /**
+   * Le bruit d'une onde, d'une supernova ou d'un objet en vol est calé sur l'image : il s'arrête avec
+   * elle. Le premier geste du joueur dans le dialogue relancera le son là où il en était.
+   */
+  #suspendreUnBruitEnCours(partie: Partie): void {
+    if (partie.agitee || this.#utilisation) this.#son.suspendre();
   }
 
   #ouvrirLesRegles(bouton = 'Fermer'): void {

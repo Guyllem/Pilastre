@@ -2,6 +2,7 @@ import type { Page } from 'playwright';
 import { afterEach, expect, test } from 'vitest';
 import { partieAvec, pileTropHaute } from '../unitaires/outils.ts';
 import { ADRESSE, jouerOuReprendre, lirePartie, ouvrir, type Jeu } from './outils.ts';
+import { QUATRE_ASTRES, situation } from './situations.ts';
 
 let jeu: Jeu;
 afterEach(async () => {
@@ -35,7 +36,9 @@ function poserUneSonde(): void {
       const analyse = this.context.createAnalyser();
       const releve = new Float32Array(analyse.fftSize);
       brancher.call(this, analyse);
+      /* Un contexte arrêté rend sans fin son dernier relevé, alors que plus rien ne sort. */
       setInterval(() => {
+        if (sonde.contexte?.state !== 'running') return;
         analyse.getFloatTimeDomainData(releve);
         for (const v of releve) sonde.crete = Math.max(sonde.crete, Math.abs(v));
       }, 20);
@@ -134,6 +137,22 @@ test('la fenêtre cachée se tait, puis le son revient avec elle', async () => {
   await cacher(false);
   await expect.poll(() => etat(page)).toBe('running');
   expect(await ecouter(page, 2500)).toBeGreaterThan(0.002);
+});
+
+test('une pause en pleine onde fige aussi le son ; à la reprise, l’image et le bruit finissent ensemble', async () => {
+  const page = await ouvrirAvecSonde({ musique: 0, effets: 1, animationsReduites: null }, situation(QUATRE_ASTRES));
+  await jouerOuReprendre(page);
+  await expect.poll(() => etat(page)).toBe('running');
+  await page.waitForTimeout(900);
+  await page.keyboard.press('3');
+  await page.waitForTimeout(350);
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Pause' }).waitFor();
+  expect((await lirePartie(page))!.onde).toBeGreaterThan(0.8);
+  await page.waitForTimeout(150);
+  expect(await ecouter(page, 1500)).toBeLessThan(0.0005);
+  await page.keyboard.press('Escape');
+  expect(await ecouter(page, 900)).toBeGreaterThan(0.01);
 });
 
 test('le pouls du danger s’éteint pendant la pause', async () => {
