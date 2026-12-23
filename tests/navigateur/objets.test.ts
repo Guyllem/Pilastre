@@ -150,6 +150,56 @@ test.concurrent('deux Soleils : la supernova rapporte son bonus, rend des objets
     ]);
   }));
 
+/** Centre du viseur tel qu'il est dessiné, en unités du monde : seul grand tracé vermillon à l'intérieur de la boîte. */
+async function centreDuViseur(page: Jeu['page']): Promise<{ x: number; y: number } | null> {
+  const repere = await cadre(page);
+  const [debut, fin] = [repere.versEcran(0.5, 1), repere.versEcran(LARGEUR - 0.5, HAUTEUR - 0.2)];
+  const centre = await page.evaluate(([x0, y0, x1, y1]) => {
+    const copie = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    copie.canvas.width = x1 - x0;
+    copie.canvas.height = y1 - y0;
+    copie.drawImage(document.querySelector('canvas')!, -x0, -y0);
+    const { data, width } = copie.getImageData(0, 0, x1 - x0, y1 - y0);
+    let [nombre, x, y] = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) {
+      if (Math.abs(data[i]! - 228) + Math.abs(data[i + 1]! - 83) + Math.abs(data[i + 2]! - 47) > 20) continue;
+      nombre++;
+      x += (i / 4) % width;
+      y += Math.floor(i / 4 / width);
+    }
+    return nombre < 200 ? null : { x: x0 + x / nombre, y: y0 + y / nombre };
+  }, [Math.round(debut.x), Math.round(debut.y), Math.round(fin.x), Math.round(fin.y)] as const);
+  return centre && repere.versMonde(centre.x, centre.y);
+}
+
+test.concurrent('viser pendant une onde : l’astre encadré est toujours celui qui passe sous la souris', async ({ expect }) => {
+  const partie = situation([[7, 1.5, HAUTEUR - fiche(7).rayon], [8, 8, HAUTEUR - fiche(8).rayon], [3, 4.6, 0.7]]);
+  const jeu = await ouvrir({ manuelle: true, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': partie } });
+  const { page } = jeu;
+  await jouerOuReprendre(page);
+  await fairePasser(page, 0.05);
+  const souris = { x: 4.6, y: 6 };
+  const point = (await cadre(page)).versEcran(souris.x, souris.y);
+  await page.keyboard.press('3');
+  await page.keyboard.press('1');
+  await page.mouse.move(point.x, point.y);
+  const vus: boolean[] = [];
+  for (let i = 1; i <= 30; i++) {
+    await fairePasser(page, 0.05);
+    await page.evaluate(() => void window.dispatchEvent(new Event('pagehide')));
+    const mercure = (await lirePartie(page))!.astres.find(({ niveau }) => niveau === 3)!;
+    const ecart = Math.hypot(mercure.x - souris.x, mercure.y - souris.y) - fiche(3).rayon;
+    if (Math.abs(ecart - 0.3) < 0.05) continue;
+    const viseur = await centreDuViseur(page);
+    vus.push(ecart < 0.3);
+    if (ecart > 0.3) expect(viseur, `à ${i * 50} ms, rien sous la souris`).toBeNull();
+    else expect(Math.hypot(viseur!.x - mercure.x, viseur!.y - mercure.y), `à ${i * 50} ms, Mercure sous la souris`).toBeLessThan(0.8);
+  }
+  expect([vus[0], vus.includes(true), vus.at(-1)]).toEqual([false, true, false]);
+  expect(jeu.plaintes).toEqual([]);
+  await jeu.fermer();
+});
+
 test.concurrent('prendre un objet pendant l’effondrement d’une supernova n’en laisse rien à l’écran', async ({ expect }) => {
   const partie = situation([[11, r, HAUTEUR - r], [11, LARGEUR - r, appui], [1, LARGEUR - 0.4, HAUTEUR - 0.38]], { visee: 0.6, courant: 1 });
   const jeu = await ouvrir({ manuelle: true, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': partie } });

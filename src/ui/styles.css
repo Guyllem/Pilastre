@@ -416,7 +416,7 @@ kbd {
 }
 
 .score-valeur {
-  font: 400 clamp(2.25rem, 6.4vh, 4rem) / 1 var(--titre);
+  font: 400 min(clamp(2.25rem, 6.4vh, 4rem), var(--cote) * 0.28) / 1 var(--titre);
 }
 
 .score-unite {
@@ -671,9 +671,10 @@ kbd {
   margin-top: clamp(8px, 2vh, 20px);
 }
 
+/* Une seule ligne, même à six chiffres : les boutons au-dessus ne doivent pas bouger d'un palier à l'autre. */
 .palier-texte {
   color: var(--papier-doux);
-  font-size: 0.9375rem;
+  font-size: min(0.9375rem, 5.1cqi);
 }
 
 /* Toujours deux lignes dans une colonne étroite : les boutons ne sautent pas d'un palier à l'autre. */
@@ -1355,6 +1356,13 @@ input[role='switch']:checked::before {
     margin-top: 6px;
   }
 
+  /* Sur une ligne, tout en haut : il y a peu de place avant l'astre prêt à tomber. */
+  .bandeau {
+    margin-top: 0;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
   .menu .bouton {
     padding-inline: 1em;
     font-size: 1.25rem;
@@ -1476,6 +1484,19 @@ input[role='switch']:checked::before {
     grid-area: 1 / 1 / 2 / -1;
     place-self: stretch;
     justify-content: center;
+  }
+
+  /* Une annonce couvre un instant le record, jamais l'astre prêt à tomber. */
+  .bandeau {
+    grid-area: 1 / 1 / 2 / -1;
+    place-self: end stretch;
+    margin-top: 0;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
+  .en-visee .bandeau {
+    grid-area: zone;
   }
 
   .fusions {

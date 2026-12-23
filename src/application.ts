@@ -21,6 +21,7 @@ import { EcranPartie, TEXTES_DES_OBJETS } from './ui/ecrans/partie.ts';
 import { ContenuDesRegles } from './ui/ecrans/regles.ts';
 import { contenuDesReglages } from './ui/ecrans/reglages.ts';
 import { EcranScores } from './ui/ecrans/scores.ts';
+import { ignorerLesGestesDeTrop } from './ui/gestes.ts';
 import { accorder } from './ui/texte.ts';
 
 type NomDEcran = 'accueil' | 'partie' | 'scores';
@@ -88,6 +89,8 @@ export class Application {
   #dialogues: (() => void)[] = [];
   #regles: ContenuDesRegles | null = null;
   #utilisation: Utilisation | null = null;
+  /** Vrai quand la cible est l'astre sous la souris, faux quand les flèches l'ont choisie. */
+  #cibleAuPointeur = false;
   #clicEnAttente = 0;
   #clicSurUnBouton: { instant: number; x: number; y: number } | null = null;
   #avantSauvegarde = INTERVALLE_DE_SAUVEGARDE;
@@ -207,10 +210,17 @@ export class Application {
     partie.avancer(dt);
     this.#traiter(partie);
     if (partie.finie) return;
-    const { cible } = this.#scenePartie;
-    if (cible !== null && !partie.astres.some(({ id }) => id === cible)) this.#scenePartie.cible = cibleInitiale(partie.astres);
+    this.#recalerLaCible(partie);
     this.#avantSauvegarde -= dt;
     if (this.#avantSauvegarde <= 0) this.#enregistrer();
+  }
+
+  /** Pendant une visée, garde une cible juste tant que la boîte bouge : les astres passent sous la souris, ou fusionnent. */
+  #recalerLaCible(partie: Partie): void {
+    if (this.#utilisation?.phase !== 'visee') return;
+    const scene = this.#scenePartie;
+    if (this.#pointeur && this.#cibleAuPointeur) scene.cible = scene.astreSous(this.#pointeur.x, this.#pointeur.y);
+    else if (!partie.astres.some(({ id }) => id === scene.cible)) scene.cible = cibleInitiale(partie.astres);
   }
 
   #dessiner(): void {
@@ -312,7 +322,7 @@ export class Application {
     this.#jeu.zone.focus({ preventScroll: true });
   }
 
-  /** Commence une partie, après confirmation si une autre attend. */
+  /** Commence une partie, après confirmation si une autre attend. Celle-ci a pu finir entre-temps dans une autre fenêtre. */
   #demanderUneNouvellePartie(): void {
     const enCours = this.#stockage.lirePartie();
     if (!enCours || enCours.bilan.lachers === 0) {
@@ -327,7 +337,8 @@ export class Application {
       genre: 'principal',
       action: () => {
         this.#stockage.prendreLaMain();
-        this.#inscrire(Partie.reprendre(this.#stockage.lirePartie() ?? enCours));
+        const encoreLa = this.#stockage.lirePartie();
+        if (encoreLa) this.#inscrire(Partie.reprendre(encoreLa));
         this.#commencer();
       },
     });
@@ -468,6 +479,7 @@ export class Application {
     this.#touches.clear();
     this.#scenePartie.visee = objet;
     const survole = this.#pointeur && this.#scenePartie.astreSous(this.#pointeur.x, this.#pointeur.y);
+    this.#cibleAuPointeur = survole !== null;
     this.#scenePartie.cible = survole ?? cibleInitiale(partie.astres);
     this.#jeu.viser(objet);
     this.#son.jouer({ type: 'choisir' });
@@ -665,6 +677,7 @@ export class Application {
 
   #ecouter(): void {
     const { element } = this.#jeu;
+    ignorerLesGestesDeTrop();
     window.addEventListener('resize', () => this.#mesurer());
     this.#mouvementReduit.addEventListener('change', () => this.#appliquerLesReglages());
 
@@ -732,6 +745,7 @@ export class Application {
     }
     if (!this.#joue || !this.#partie || surUneCommande(e)) return;
     if (this.#utilisation?.phase === 'visee') {
+      this.#cibleAuPointeur = true;
       this.#scenePartie.cible = this.#scenePartie.astreSous(e.clientX, e.clientY);
     } else if (!this.#utilisation) {
       this.#partie.viser(this.#scenePartie.cadre.versMonde(e.clientX, e.clientY).x);
@@ -787,6 +801,7 @@ export class Application {
       if (!fleche && !valide) return;
       e.preventDefault();
       if (this.#utilisation.phase !== 'visee' || e.repeat) return;
+      this.#cibleAuPointeur = false;
       if (fleche) this.#scenePartie.cible = cibleVoisine(partie.astres, this.#scenePartie.cible, fleche);
       else if (this.#scenePartie.cible === null) this.#scenePartie.cible = cibleInitiale(partie.astres);
       else this.#lancer();

@@ -1,7 +1,9 @@
 import type { Page } from 'playwright';
 import { test } from 'vitest';
+import { HAUTEUR, Y_LACHER } from '../../src/jeu/constantes.ts';
+import { fiche } from '../../src/jeu/niveaux.ts';
 import { cadre, jouerOuReprendre, ouvrir } from './outils.ts';
-import { auBordDeLaDefaite, boitePleine } from './situations.ts';
+import { auBordDeLaDefaite, boitePleine, situation } from './situations.ts';
 
 const PANNEAUX = ['.panneau-score', '.fusions', '.zone-jeu', '.ensuite', '.panneau-objets', '.pause'];
 
@@ -10,7 +12,7 @@ function debordements(selecteur: string): string[] {
   const nom = (e: Element) => `${e.tagName.toLowerCase()}.${e.className} « ${(e.textContent ?? '').trim().slice(0, 24)} »`;
   const problemes: string[] = [];
   for (const e of document.querySelectorAll(`${selecteur}, ${selecteur} *`)) {
-    if (e.closest('svg, .vignette, .bandeau') || getComputedStyle(e).clipPath !== 'none') continue;
+    if (e.closest('svg, .vignette, .bandeau:not(.visible)') || getComputedStyle(e).clipPath !== 'none') continue;
     const { left, top, right, bottom, width, height } = e.getBoundingClientRect();
     if (width === 0 || height === 0) continue;
     const defile = e.closest('.scores-contenu, dialog, .fin');
@@ -53,7 +55,7 @@ function defautsDesFusions(): string[] {
 }
 
 const TAILLES = [
-  [2560, 1300], [1920, 950], [1080, 920], [1000, 800], [840, 740], [1366, 640], [1024, 700], [900, 560], [960, 410], [800, 480],
+  [2560, 1300], [1920, 950], [1080, 920], [991, 900], [1000, 800], [840, 740], [1366, 640], [1024, 700], [900, 560], [960, 410], [800, 480],
   [640, 480], [500, 500], [700, 900], [420, 800], [360, 640],
 ] as const;
 
@@ -111,20 +113,50 @@ test.concurrent.for([
   await jeu.fermer();
 });
 
-test.concurrent('passer d’un palier au suivant ne fait pas bouger les boutons d’objets', async ({ expect }) => {
+test.concurrent('d’un palier au suivant, les boutons d’objets ne bougent pas', async ({ expect }) => {
+  const pleins = { meteorite: 3, etoile: 3, onde: 3 };
+  const cas = [
+    { score: 0, palier: 0, tour: 1, libelle: 'Prochaine étoile à 250 points' },
+    { score: 2995, palier: 5, tour: 2, libelle: 'Prochaine onde à 3 000 points' },
+    { score: 3000, palier: 6, tour: 0, libelle: 'Prochaine météorite à 3 850 points' },
+    { score: 104_000, palier: 43, tour: 0, libelle: 'Prochaine météorite à 105 600 points' },
+    { score: 3000, palier: 6, tour: 0, objets: pleins, libelle: 'Réserves pleines' },
+  ];
   const hauteurs = new Map<string, number[]>();
-  for (const score of [0, 260, 610, 1060, 9700]) {
-    const jeu = await ouvrir({ donnees: { ...DONNEES, 'pilastre.partie': { ...boitePleine(), score, palier: [0, 260, 610, 1060].indexOf(score) } } });
+  for (const { libelle, ...reste } of cas) {
+    const partie = { ...boitePleine(), objets: { meteorite: 1, etoile: 1, onde: 1 }, ...reste };
+    const jeu = await ouvrir({ donnees: { ...DONNEES, 'pilastre.partie': partie } });
     await jouerOuReprendre(jeu.page);
+    expect((await jeu.page.locator('.palier-texte').innerText()).replace(/\s/g, ' ')).toBe(libelle);
     for (const [largeur, hauteur] of TAILLES) {
       await jeu.page.setViewportSize({ width: largeur, height: hauteur });
-      const { height } = (await jeu.page.locator('.palier').boundingBox())!;
+      const { y } = (await jeu.page.locator('.objets').boundingBox())!;
       const cle = `${largeur} × ${hauteur}`;
-      hauteurs.set(cle, [...(hauteurs.get(cle) ?? []), Math.round(height)]);
+      hauteurs.set(cle, [...(hauteurs.get(cle) ?? []), Math.round(y)]);
     }
     await jeu.fermer();
   }
   for (const [cle, mesures] of hauteurs) expect(new Set(mesures).size, `${cle} : ${mesures}`).toBe(1);
+});
+
+test.concurrent('une annonce ne cache jamais l’astre prêt à tomber', async ({ expect }) => {
+  const partie = situation([[1, 4.9, HAUTEUR - 0.38], [1, 5.64, HAUTEUR - 0.38]], { score: 1049, palier: 2, tour: 2, courant: 5, visee: 5 });
+  for (const [largeur, hauteur] of [[1280, 720], [1093, 512], [900, 560], [853, 480], [911, 427], [960, 410], [640, 480], [500, 500], [420, 800], [360, 640]] as const) {
+    const jeu = await ouvrir({ largeur, hauteur, donnees: { ...DONNEES, 'pilastre.partie': partie } });
+    const { page } = jeu;
+    await jouerOuReprendre(page);
+    const bandeau = page.locator('.bandeau.visible');
+    await bandeau.waitFor();
+    expect(await bandeau.innerText()).toBe('Tu gagnes une onde gravitationnelle');
+    await page.waitForTimeout(350);
+    const { x, y, width, height } = (await bandeau.boundingBox())!;
+    const repere = await cadre(page);
+    const astre = repere.versEcran(5, Y_LACHER);
+    const dehors = Math.hypot(Math.max(x - astre.x, 0, astre.x - x - width), Math.max(y - astre.y, 0, astre.y - y - height));
+    expect(dehors, `${largeur} × ${hauteur}`).toBeGreaterThan(fiche(5).rayon * repere.echelle);
+    expect(await page.evaluate(debordements, '.partie'), `${largeur} × ${hauteur}`).toEqual([]);
+    await jeu.fermer();
+  }
 });
 
 test.concurrent('la touche de chaque objet s’affiche sur son bouton, même dans une colonne étroite', async ({ expect }) => {

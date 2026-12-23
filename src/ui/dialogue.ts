@@ -27,9 +27,6 @@ interface Options {
 /**
  * Ouvre une étiquette par-dessus le jeu, et rend de quoi la refermer sans rien choisir. L'élément natif
  * `dialog` garde le clavier à l'intérieur et rend le focus à sa place en se refermant.
- *
- * Un double-clic ou une touche maintenue ne compte qu'une fois : le geste qui ouvre une confirmation ne
- * peut pas aussi la valider.
  */
 export function ouvrirDialogue({ titre, classe = '', contenu = [], actions, quitter, ferme }: Options): () => void {
   const id = `dialogue-${titre.normalize('NFD').replace(/[^a-z]/gi, '')}`;
@@ -41,11 +38,8 @@ export function ouvrirDialogue({ titre, classe = '', contenu = [], actions, quit
     ferme?.();
     apres?.();
   };
-  const unSeulClic = (agir: () => void) => (evenement: MouseEvent) => {
-    if (evenement.detail <= 1) agir();
-  };
   const boutons = actions.map(({ texte, genre = 'neutre', action, reste }) => {
-    const choisir = unSeulClic(() => (reste ? action?.() : fermer(action)));
+    const choisir = () => (reste ? action?.() : fermer(action));
     return el('button', { type: 'button', classe: `bouton ${genre}`, sur: { click: choisir } }, el('span', { texte }));
   });
   const suite = el('span', { classe: 'dialogue-suite', 'aria-hidden': 'true', hidden: true, dessin: ICONES.retour });
@@ -59,13 +53,10 @@ export function ouvrirDialogue({ titre, classe = '', contenu = [], actions, quit
       ...contenu,
       barre,
       quitter
-        ? el('button', { type: 'button', classe: 'bouton-icone fermer', 'aria-label': 'Fermer', dessin: ICONES.fermer, sur: { click: unSeulClic(() => fermer(quitter)) } })
+        ? el('button', { type: 'button', classe: 'bouton-icone fermer', 'aria-label': 'Fermer', dessin: ICONES.fermer, sur: { click: () => fermer(quitter) } })
         : null,
     ),
   );
-  dialogue.addEventListener('keydown', (evenement) => {
-    if (evenement.repeat && ['Enter', 'NumpadEnter', 'Escape'].includes(evenement.code)) evenement.preventDefault();
-  });
   dialogue.addEventListener('cancel', (evenement) => {
     evenement.preventDefault();
     if (quitter) fermer(quitter);

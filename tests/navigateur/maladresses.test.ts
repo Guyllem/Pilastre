@@ -2,16 +2,16 @@ import type { Locator, Page } from 'playwright';
 import { test, type ExpectStatic, type TestContext } from 'vitest';
 import { LARGEUR } from '../../src/jeu/constantes.ts';
 import type { SauvegardePartie } from '../../src/jeu/sauvegarde.ts';
-import { ADRESSE, attendrePartie, cadre, jouerOuReprendre, lirePartie, lireStockage, ouvrir, surveiller, type Jeu } from './outils.ts';
+import { ADRESSE, attendrePartie, cadre, fairePasser, jouerOuReprendre, lirePalmares, lirePartie, lireStockage, ouvrir, surveiller, type Jeu } from './outils.ts';
 import { QUATRE_ASTRES, auBordDeLaDefaite, situation } from './situations.ts';
 
 /** Un geste de trop, trop rapide ou à côté ne doit jamais rien coûter au joueur. */
 
 type Essai = (jeu: Jeu, expect: ExpectStatic) => Promise<void>;
 
-function avec(partie: SauvegardePartie, [largeur, hauteur]: readonly [number, number], essai: Essai) {
+function avec(partie: SauvegardePartie, [largeur, hauteur]: readonly [number, number], essai: Essai, manuelle = false) {
   return async ({ expect }: Pick<TestContext, 'expect'>): Promise<void> => {
-    const jeu = await ouvrir({ largeur, hauteur, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': partie } });
+    const jeu = await ouvrir({ largeur, hauteur, manuelle, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': partie } });
     try {
       await essai(jeu, expect);
       expect(jeu.plaintes).toEqual([]);
@@ -65,6 +65,84 @@ for (const taille of [GRAND, MOYEN]) {
     }));
 }
 
+test.concurrent('un double-clic sur « Réglages » n’ouvre que les réglages, où que l’on clique sur le bouton',
+  avec(POSEE, MOYEN, async ({ page }, expect) => {
+    await jouerOuReprendre(page);
+    for (const partX of [0.05, 0.35, 0.65, 0.95]) {
+      for (const partY of [0.15, 0.85]) {
+        await page.keyboard.press('Escape');
+        await doubleClic(page, page.getByRole('dialog', { name: 'Pause' }).getByRole('button', { name: 'Réglages' }), partX, partY);
+        await page.waitForTimeout(80);
+        const titres = await page.locator('dialog h2').allInnerTexts();
+        expect(titres, `double-clic en ${partX}, ${partY}`).toEqual(['Pause', 'Réglages']);
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(550);
+      }
+    }
+  }));
+
+test.concurrent('à l’accueil, un double-clic sur « Réglages » ne change aucun réglage',
+  avec(POSEE, [640, 950], async ({ page }, expect) => {
+    for (const partX of [0.1, 0.5, 0.9]) {
+      await doubleClic(page, page.getByRole('button', { name: 'Réglages' }), partX);
+      await page.getByRole('dialog', { name: 'Réglages' }).waitFor();
+      await page.waitForTimeout(80);
+      expect(await lireStockage(page, 'pilastre.reglages'), `double-clic en ${partX}`).toBeNull();
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(550);
+    }
+  }));
+
+test.concurrent('un double-clic sur un objet ouvre sa visée, et la laisse ouverte',
+  avec(POSEE, MOYEN, async ({ page }, expect) => {
+    await jouerOuReprendre(page);
+    await page.waitForTimeout(600);
+    for (const nom of [/^Météorite/, /^Étoile/]) {
+      await doubleClic(page, page.getByRole('button', { name: nom }));
+      await page.waitForTimeout(150);
+      expect(await page.locator('.consigne').isVisible()).toBe(true);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(550);
+    }
+  }));
+
+test.concurrent('insister sur « Rejouer » dès qu’il apparaît relance bien une partie',
+  avec(auBordDeLaDefaite(), MOYEN, async ({ page }, expect) => {
+    await jouerOuReprendre(page);
+    await page.waitForSelector('.fin:not([hidden])');
+    const { x, y, width, height } = (await page.getByRole('button', { name: 'Rejouer' }).boundingBox())!;
+    for (let clic = 1; clic <= 8 && (await page.locator('.fin').isVisible()); clic++) {
+      await page.mouse.move(x + width / 2, y + height / 2);
+      await page.mouse.down({ clickCount: clic });
+      await page.mouse.up({ clickCount: clic });
+      await page.waitForTimeout(150);
+    }
+    expect(await page.locator('.fin').isVisible()).toBe(false);
+    expect(await lachers(page)).toBe(0);
+  }));
+
+test.concurrent('Entrée maintenue n’ouvre qu’un écran à la fois',
+  avec(POSEE, MOYEN, async ({ page }, expect) => {
+    const tenir = async (nom: string | RegExp) => {
+      await page.getByRole('button', { name: nom }).last().focus();
+      await maintenir(page, 'Enter', 20);
+      await page.waitForTimeout(100);
+    };
+    await tenir('Scores');
+    expect(await page.locator('.scores').isVisible(), 'depuis « Scores »').toBe(true);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Règles' }).click();
+    await tenir('Fermer');
+    expect(await dialogues(page), 'depuis « Fermer »').toBe(0);
+
+    await jouerOuReprendre(page);
+    await page.keyboard.press('Escape');
+    await tenir('Accueil');
+    expect(await page.locator('.accueil').isVisible(), 'depuis « Accueil »').toBe(true);
+  }));
+
 test.concurrent('Échap maintenue ouvre la pause une seule fois', avec(POSEE, MOYEN, async ({ page }, expect) => {
   await jouerOuReprendre(page);
   const ouvertures = await page.evaluateHandle(() => {
@@ -96,24 +174,23 @@ test.concurrent('un double-clic qui ferme un dialogue ou une visée ne lâche au
     expect(await lachers(page), 'depuis une visée').toBe(4);
   }));
 
-test.concurrent('un clic donné trop tôt est oublié si une pause ou une visée s’ouvre',
+test.concurrent('un clic donné un peu trop tôt compte, sauf si une pause ou une visée s’ouvre entre-temps',
   avec(POSEE, MOYEN, async ({ page }, expect) => {
     await jouerOuReprendre(page);
-    await page.waitForTimeout(600);
-    for (const touche of ['Escape', '1']) {
+    await fairePasser(page, 0.7);
+    const point = (await cadre(page)).versEcran(5, 3);
+    for (const [touche, lances] of [[null, 2], ['Escape', 1], ['1', 1]] as const) {
       const avant = await lachers(page);
-      const point = (await cadre(page)).versEcran(5, 3);
-      await page.mouse.move(point.x, point.y);
       await page.mouse.click(point.x, point.y);
-      await page.waitForTimeout(370);
+      await fairePasser(page, 0.37);
       await page.mouse.click(point.x, point.y);
-      await page.keyboard.press(touche);
-      await page.waitForTimeout(900);
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(900);
-      expect(await lachers(page), `après ${touche}`).toBe(avant + 1);
+      if (touche) await page.keyboard.press(touche);
+      await fairePasser(page, 0.9);
+      if (touche) await page.keyboard.press('Escape');
+      await fairePasser(page, 0.9);
+      expect(await lachers(page), `avec ${touche ?? 'aucune touche'}`).toBe(avant + lances);
     }
-  }));
+  }, true));
 
 for (const taille of [GRAND, [1366, 640], PETIT] as const) {
   test.concurrent(`viser au-delà des parois en ${taille.join(' × ')} : le clic lâche contre la paroi`,
@@ -263,6 +340,23 @@ test.concurrent('céder la main pendant une pause ne laisse aucun dialogue derri
     expect(await page.locator('.accueil').isVisible()).toBe(true);
   }));
 
+test.concurrent('confirmer une nouvelle partie ne ressuscite pas celle que l’autre fenêtre a effacée',
+  avec(POSEE, MOYEN, async (jeu, expect) => {
+    const { page } = jeu;
+    await page.getByRole('button', { name: 'Nouvelle partie' }).click();
+    const autre = await jeu.contexte.newPage();
+    surveiller(jeu, autre);
+    await autre.goto(ADRESSE);
+    await autre.getByRole('button', { name: 'Réglages' }).click();
+    await autre.getByRole('button', { name: 'Tout effacer' }).click();
+    await autre.getByRole('dialog', { name: 'Effacer toutes les données ?' }).getByRole('button', { name: 'Tout effacer' }).click();
+    await page.bringToFront();
+    await page.getByRole('dialog', { name: 'Commencer une nouvelle partie ?' }).getByRole('button', { name: 'Nouvelle partie' }).click();
+    await page.waitForTimeout(400);
+    expect((await lirePartie(page))!.score).toBe(0);
+    expect((await lirePalmares(page))?.stats.parties ?? 0).toBe(0);
+  }));
+
 test.concurrent('« Rejouer » demande avant d’écraser la partie commencée dans une autre fenêtre',
   avec(auBordDeLaDefaite(), MOYEN, async (jeu, expect) => {
     const { page } = jeu;
@@ -280,5 +374,5 @@ test.concurrent('« Rejouer » demande avant d’écraser la partie commencée d
     await page.getByRole('button', { name: 'Nouvelle partie' }).click();
     await page.waitForTimeout(400);
     expect(await lachers(page)).toBe(0);
-    expect((await lireStockage<{ stats: { parties: number } }>(page, 'pilastre.palmares'))!.stats.parties).toBe(2);
+    expect((await lirePalmares(page))!.stats.parties).toBe(2);
   }));
