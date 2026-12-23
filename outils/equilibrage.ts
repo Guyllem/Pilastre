@@ -6,7 +6,8 @@
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { HAUTEUR, LARGEUR } from '../src/jeu/constantes.ts';
+import { pointDeChute } from '../src/jeu/chute.ts';
+import { LARGEUR } from '../src/jeu/constantes.ts';
 import { Hasard } from '../src/jeu/hasard.ts';
 import { fiche, type Niveau } from '../src/jeu/niveaux.ts';
 import { Partie } from '../src/jeu/partie.ts';
@@ -40,24 +41,6 @@ interface Resultat {
   fusionsParOnde: number[];
 }
 
-/** Astre que toucherait en premier un astre de `niveau` lâché en `x`, et hauteur de ce contact. */
-function atterrissage(partie: Partie, niveau: Niveau, x: number): { y: number; touche: Niveau | null } {
-  const { rayon } = fiche(niveau);
-  let y = HAUTEUR - rayon;
-  let touche: Niveau | null = null;
-  for (const a of partie.astres) {
-    const somme = a.rayon + rayon;
-    const dx = a.x - x;
-    if (Math.abs(dx) >= somme) continue;
-    const contact = a.y - Math.sqrt(somme * somme - dx * dx);
-    if (contact < y) {
-      y = contact;
-      touche = a.niveau;
-    }
-  }
-  return { y, touche };
-}
-
 function choisir(partie: Partie, profil: Profil, hasard: Hasard): number {
   const niveau = partie.courant!;
   const { rayon } = fiche(niveau);
@@ -65,7 +48,9 @@ function choisir(partie: Partie, profil: Profil, hasard: Hasard): number {
   let meilleur = LARGEUR / 2;
   let meilleureNote = -Infinity;
   for (let x = rayon; x <= LARGEUR - rayon; x += 0.3) {
-    const { y, touche } = atterrissage(partie, niveau, x);
+    const chute = pointDeChute(partie.astres, rayon, x);
+    const y = chute.y;
+    const touche = partie.astres.find((a) => a.id === chute.touche)?.niveau ?? null;
     let note = y * 0.7;
     if (touche === niveau) note += 9;
     else if (touche !== null && touche === niveau + 1) note += 2.5;
