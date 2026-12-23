@@ -1,5 +1,6 @@
 import {
   DELAI_DEFAITE,
+  DELAI_DEFLAGRATION,
   DELAI_LACHER,
   DUREE_ONDE,
   GRACE_LACHER,
@@ -63,6 +64,8 @@ export class Partie {
   #onde: number;
   #bilan: Bilan;
   #finie: boolean;
+  /** Supernovas en train de s'effondrer. Leurs points sont déjà acquis : elles n'ont pas à être sauvegardées. */
+  #effondrements: { x: number; y: number; reste: number }[] = [];
 
   private constructor(sauvegarde: SauvegardePartie) {
     this.#hasard = new Hasard(sauvegarde.hasard);
@@ -271,6 +274,7 @@ export class Partie {
       });
     }
     this.#fusionner();
+    this.#deflagrer();
     this.#surveillerLaLimite();
   }
 
@@ -334,7 +338,7 @@ export class Partie {
 
     if (a.niveau === NIVEAU_MAX) {
       this.#bilan.supernovas++;
-      this.#souffler(x, y, fiche(NIVEAU_MAX).rayon * 2, 12);
+      this.#effondrements.push({ x, y, reste: DELAI_DEFLAGRATION });
       this.#evenements.push({ type: 'supernova', parents, x, y, points: POINTS_SUPERNOVA });
       this.#marquer(POINTS_SUPERNOVA);
       return;
@@ -353,6 +357,18 @@ export class Partie {
     });
     this.#evenements.push({ type: 'fusion', id: astre.id, parents, niveau, x, y, points, chaine });
     this.#marquer(points);
+  }
+
+  /** Fait exploser les supernovas arrivées au bout de leur effondrement. */
+  #deflagrer(): void {
+    for (const nova of this.#effondrements) {
+      nova.reste -= PAS;
+      if (nova.reste > 0) continue;
+      const { x, y } = nova;
+      this.#souffler(x, y, fiche(NIVEAU_MAX).rayon * 2, 12);
+      this.#evenements.push({ type: 'deflagration', x, y });
+    }
+    this.#effondrements = this.#effondrements.filter(({ reste }) => reste > 0);
   }
 
   /** Repousse les voisins d'une fusion : c'est le « rebond » que l'on ressent. */

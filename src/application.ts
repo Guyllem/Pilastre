@@ -1,5 +1,6 @@
 import { cibleInitiale, cibleVoisine, type Direction } from './jeu/ciblage.ts';
 import type { Evenement } from './jeu/evenements.ts';
+import type { Niveau } from './jeu/niveaux.ts';
 import { OBJETS, type Objet } from './jeu/objets.ts';
 import { ecartAuRecord, inscrire, record } from './jeu/palmares.ts';
 import { Partie } from './jeu/partie.ts';
@@ -9,6 +10,7 @@ import { dessin } from './rendu/astres/index.ts';
 import { imprimerLeCiel } from './rendu/ciel.ts';
 import { SceneAccueil } from './rendu/scene-accueil.ts';
 import { ScenePartie, type Visee } from './rendu/scene-partie.ts';
+import { ELANS } from './son/contrat.ts';
 import { creerMoteurSon } from './son/moteur.ts';
 import { ouvrirDialogue } from './ui/dialogue.ts';
 import { EcranAccueil } from './ui/ecrans/accueil.ts';
@@ -225,12 +227,6 @@ export class Application {
         this.#son.jouer({ type: 'supernova' });
         this.#jeu.annoncer('Supernova !');
         break;
-      case 'meteorite':
-        this.#son.jouer({ type: 'meteorite' });
-        break;
-      case 'evolution':
-        this.#son.jouer({ type: 'etoile', niveau: evenement.niveau });
-        break;
       case 'onde':
         this.#son.jouer({ type: 'onde' });
         break;
@@ -243,6 +239,9 @@ export class Application {
         this.#son.jouer({ type: 'fin' });
         break;
       case 'pret':
+      case 'meteorite':
+      case 'evolution':
+      case 'deflagration':
         break;
     }
   }
@@ -486,12 +485,23 @@ export class Application {
   #avancerLUtilisation(dt: number, partie: Partie): void {
     const utilisation = this.#utilisation;
     if (utilisation?.phase !== 'lancer') return;
+    const elan = ELANS[utilisation.objet];
+    const annonce = utilisation.reste > elan;
     utilisation.reste -= dt;
+    if (annonce && utilisation.reste <= elan) this.#annoncerLImpact(utilisation.objet, utilisation.cible);
     if (utilisation.reste > 0) return;
     this.#utilisation = null;
     if (utilisation.objet === 'meteorite') partie.utiliserMeteorite(utilisation.cible);
     else partie.utiliserEtoile(utilisation.cible);
     this.#traiter(partie);
+  }
+
+  /** Le bruit d'un objet part avant l'impact, pour que son temps fort tombe avec l'image. */
+  #annoncerLImpact(objet: Visee, cible: number): void {
+    const astre = this.#partie?.astres.find(({ id }) => id === cible);
+    if (!astre) return;
+    if (objet === 'meteorite') this.#son.jouer({ type: 'meteorite' });
+    else this.#son.jouer({ type: 'etoile', niveau: (astre.niveau + 1) as Niveau });
   }
 
   /* ---------- Dialogues ---------- */

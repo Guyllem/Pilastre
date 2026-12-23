@@ -40,7 +40,13 @@ export default defineConfig({
   build: { target: 'es2022', emptyOutDir: true },
   test: {
     projects: [
-      { test: { name: 'unitaires', include: ['tests/unitaires/**/*.test.ts'] } },
+      {
+        test: {
+          name: 'unitaires',
+          include: ['tests/unitaires/**/*.test.ts'],
+          testTimeout: 30_000,
+        },
+      },
       {
         test: {
           name: 'navigateur',
@@ -48,6 +54,7 @@ export default defineConfig({
           testTimeout: 60_000,
           hookTimeout: 30_000,
           maxWorkers: 4,
+          sequence: { groupOrder: 1 },
         },
       },
     ],

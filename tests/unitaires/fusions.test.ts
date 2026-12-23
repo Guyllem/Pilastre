@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { DELAI_LACHER, HAUTEUR, LARGEUR } from '../../src/jeu/constantes.ts';
+import { DELAI_DEFLAGRATION, DELAI_LACHER, HAUTEUR, LARGEUR } from '../../src/jeu/constantes.ts';
 import { POINTS_SUPERNOVA, fiche, type Niveau } from '../../src/jeu/niveaux.ts';
 import { Partie } from '../../src/jeu/partie.ts';
 import { avancerDe, deType, partieAvec } from './outils.ts';
@@ -19,6 +19,16 @@ function mercurePoseSurDeuxLunes() {
   const r2 = fiche(2).rayon;
   const y = HAUTEUR - r2 - Math.sqrt((r2 + fiche(3).rayon) ** 2 - r2 ** 2);
   return [a, b, [3, 5, y]] as const;
+}
+
+/** Deux Soleils en contact : la boîte est trop étroite, le second s'appuie en biais sur le premier. */
+function deuxSoleils() {
+  const r = fiche(11).rayon;
+  const montee = Math.sqrt((2 * r) ** 2 - (LARGEUR - 2 * r) ** 2);
+  return [
+    [11, r, HAUTEUR - r],
+    [11, LARGEUR - r, HAUTEUR - r - montee],
+  ] as const;
 }
 
 describe('fusions', () => {
@@ -109,14 +119,7 @@ describe('fusions', () => {
   });
 
   test('deux Soleils disparaissent dans une supernova, avec un gros bonus', () => {
-    const r = fiche(11).rayon;
-    const decalage = LARGEUR - 2 * r;
-    const partie = partieAvec({
-      astres: [
-        [11, r, HAUTEUR - r],
-        [11, LARGEUR - r, HAUTEUR - r - Math.sqrt((2 * r) ** 2 - decalage ** 2)],
-      ],
-    });
+    const partie = partieAvec({ astres: deuxSoleils() });
     const evenements = avancerDe(partie, 0.05);
     expect(deType(evenements, 'supernova')).toMatchObject([{ points: POINTS_SUPERNOVA, parents: [1, 2] }]);
     expect(deType(evenements, 'fusion')).toEqual([]);
@@ -129,6 +132,22 @@ describe('fusions', () => {
     const partie = partieAvec({ astres: paire(6, 5) });
     avancerDe(partie, 0.05);
     expect(partie.bilan.plusGrand).toBe(7);
+  });
+
+  test('la supernova rapporte aussitôt, puis souffle ses voisins une demi-seconde plus tard', () => {
+    const partie = partieAvec({ astres: [...deuxSoleils(), [2, 7.5, HAUTEUR - fiche(2).rayon]] });
+    const temoin = partie.astres[2]!;
+    const avant = avancerDe(partie, DELAI_DEFLAGRATION - 0.05);
+    expect(deType(avant, 'supernova')).toHaveLength(1);
+    expect(partie.score).toBe(POINTS_SUPERNOVA);
+    expect(deType(avant, 'deflagration')).toEqual([]);
+    expect(Math.hypot(temoin.vx, temoin.vy)).toBeLessThan(0.2);
+
+    const apres = avancerDe(partie, 0.1);
+    const [nova] = deType(avant, 'supernova');
+    expect(deType(apres, 'deflagration')).toEqual([{ type: 'deflagration', x: nova!.x, y: nova!.y }]);
+    expect(temoin.vx).toBeGreaterThan(0.5);
+    expect(deType(avancerDe(partie, 2), 'deflagration')).toEqual([]);
   });
 
   test('sur de longues parties, aucun astre ne fusionne deux fois et le score suit les fusions', () => {

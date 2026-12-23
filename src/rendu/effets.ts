@@ -1,4 +1,4 @@
-import { HAUTEUR, LARGEUR } from '../jeu/constantes.ts';
+import { DELAI_DEFLAGRATION, HAUTEUR, LARGEUR } from '../jeu/constantes.ts';
 import type { Niveau } from '../jeu/niveaux.ts';
 import { accelerer, borner, depasser, freiner, melanger, portion } from './courbes.ts';
 import { ENCRES, type Encre } from './encres.ts';
@@ -228,6 +228,43 @@ export function rides(duree: number): Effet {
         ctx.beginPath();
         ctx.ellipse(LARGEUR / 2, HAUTEUR * 0.56, p * 11, p * 9.4, 0, 0, Math.PI * 2);
         ctx.stroke();
+      }
+    },
+  };
+}
+
+/** Deux Soleils réunis s'effondrent : le cœur se tasse en blanchissant et aspire des traits d'encre. */
+export function effondrement(x: number, y: number): Effet {
+  const coeur = [
+    [ENCRES.vermillon, 2.9, 0.62],
+    [ENCRES.orange, 2.6, 0.5],
+    [ENCRES.jaune, 2.3, 0.4],
+    [ENCRES.papier, 0.9, 0.3],
+  ] as const;
+  return {
+    duree: DELAI_DEFLAGRATION,
+    dessiner(ctx, t) {
+      ctx.translate(x, y);
+      ctx.strokeStyle = ENCRES.paille;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 18; i++) {
+        const p = portion(t, (i % 3) * 0.12, 0.76 + (i % 3) * 0.12);
+        if (p <= 0 || p >= 1) continue;
+        const angle = i * 2.4;
+        const loin = melanger(7.2, 0.7, accelerer(p));
+        const long = 0.5 + 1.5 * p;
+        ctx.lineWidth = 0.05 + 0.09 * p;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * loin, Math.sin(angle) * loin);
+        ctx.lineTo(Math.cos(angle) * (loin + long), Math.sin(angle) * (loin + long));
+        ctx.stroke();
+      }
+      const frisson = 1 + Math.sin(t * 90) * 0.05 * t;
+      for (const [encre, avant, apres] of coeur) {
+        ctx.fillStyle = encre;
+        ctx.beginPath();
+        ctx.arc(0, 0, melanger(avant, apres, accelerer(portion(t, 0, 0.9))) * frisson, 0, Math.PI * 2);
+        ctx.fill();
       }
     },
   };

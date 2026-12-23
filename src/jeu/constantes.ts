@@ -22,5 +22,8 @@ export const DELAI_DEFAITE = 2;
 /** Un astre qui vient d'être lâché ne compte pas pendant ce temps. */
 export const GRACE_LACHER = 1.5;
 
+/** Temps que mettent deux Soleils réunis à s'effondrer avant de souffler leurs voisins. */
+export const DELAI_DEFLAGRATION = 0.5;
+
 /** Durée de l'onde gravitationnelle. */
 export const DUREE_ONDE = 1.6;

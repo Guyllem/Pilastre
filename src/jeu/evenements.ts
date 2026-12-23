@@ -19,7 +19,9 @@ export type Evenement =
       points: number;
       chaine: number;
     }
+  /** Deux Soleils se sont réunis et s'effondrent ; la déflagration suit `DELAI_DEFLAGRATION` plus tard. */
   | { type: 'supernova'; parents: readonly [number, number]; x: number; y: number; points: number }
+  | { type: 'deflagration'; x: number; y: number }
   | { type: 'meteorite'; id: number; niveau: Niveau; x: number; y: number }
   /** L'étoile filante a remplacé l'astre `ancien` par l'astre `id`, un niveau au-dessus. */
   | { type: 'evolution'; ancien: number; id: number; niveau: Niveau; x: number; y: number }

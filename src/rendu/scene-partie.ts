@@ -1,8 +1,8 @@
 import { pointDeChute } from '../jeu/chute.ts';
-import { DUREE_ONDE, HAUTEUR, LARGEUR, Y_LACHER } from '../jeu/constantes.ts';
+import { DELAI_DEFLAGRATION, DUREE_ONDE, HAUTEUR, LARGEUR, Y_LACHER } from '../jeu/constantes.ts';
 import type { Evenement } from '../jeu/evenements.ts';
 import type { AstreEnJeu } from '../jeu/monde.ts';
-import { NIVEAU_MAX, fiche, type Niveau } from '../jeu/niveaux.ts';
+import { NIVEAU_MAX, POINTS_SUPERNOVA, fiche, type Niveau } from '../jeu/niveaux.ts';
 import { deplacementOnde } from '../jeu/onde.ts';
 import type { Partie } from '../jeu/partie.ts';
 import type { DessinAstres } from './astres/contrat.ts';
@@ -14,6 +14,7 @@ import {
   Effets,
   anneauDeTrame,
   chuteDeMeteorite,
+  effondrement,
   pointsGagnes,
   rides,
   ronflement,
@@ -273,7 +274,12 @@ export class ScenePartie {
         break;
       case 'supernova':
         this.#absorber(evenement.parents, evenement.x, evenement.y);
-        this.#exploser(evenement.x, evenement.y, evenement.points);
+        this.#regarder(evenement.x, evenement.y, 2.5);
+        if (!this.animationsReduites) this.#effets.ajouter(effondrement(evenement.x, evenement.y));
+        for (const vie of this.#vies.values()) vie.ressentir('inquietude', DELAI_DEFLAGRATION);
+        break;
+      case 'deflagration':
+        this.#exploser(evenement.x, evenement.y);
         break;
       case 'meteorite':
         this.#vies.delete(evenement.id);
@@ -370,8 +376,7 @@ export class ScenePartie {
 
   #derniersPoints: { x: number; y: number; instant: number }[] = [];
 
-  #exploser(x: number, y: number, points: number): void {
-    this.#regarder(x, y, 2);
+  #exploser(x: number, y: number): void {
     this.#secouer(0.24);
     if (!this.animationsReduites) {
       this.#effets.ajouter(supernova(x, y));
@@ -387,7 +392,7 @@ export class ScenePartie {
       });
     }
     this.#effets.ajouter(anneauDeTrame(x, y, 3, 'jaune', 1));
-    this.#effets.ajouter(pointsGagnes(x, y, points, 1.5));
+    this.#effets.ajouter(pointsGagnes(x, y, POINTS_SUPERNOVA, 1.5));
     for (const vie of this.#vies.values()) vie.ressentir('surprise', 1.4);
   }
 
