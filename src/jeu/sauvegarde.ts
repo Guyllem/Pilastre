@@ -1,4 +1,4 @@
-import { DELAI_DEFLAGRATION, DUREE_ONDE, HAUTEUR, LARGEUR } from './constantes.ts';
+import { DELAI_DEFLAGRATION, DUREE_ONDE, HAUTEUR, LARGEUR, PAROIS } from './constantes.ts';
 import { NIVEAU_MAX_LACHABLE, estNiveau, type Niveau } from './niveaux.ts';
 import { MAX_PAR_OBJET, OBJETS, type Reserve } from './objets.ts';
 
@@ -39,6 +39,13 @@ export const ASTRE_NEUF = {
   promis: null,
 } as const satisfies Omit<AstreSauve, 'id' | 'niveau' | 'x' | 'y'>;
 
+/**
+ * Contact établi : les deux participants, puis la poussée et le frottement qui s'y exercent. Ces forces
+ * se construisent peu à peu et tiennent la pile : sans elles, un astre coincé peut glisser à la reprise.
+ * Une paroi a un identifiant négatif.
+ */
+export type Appui = readonly [a: number, b: number, poussee: number, frottement: number];
+
 /** Supernova en train de s'effondrer : ses points sont acquis, son souffle est à venir. */
 export interface Effondrement {
   x: number;
@@ -60,6 +67,7 @@ export interface Bilan {
 export interface SauvegardePartie {
   version: 1;
   astres: AstreSauve[];
+  appuis: Appui[];
   prochainId: number;
   score: number;
   courant: Niveau | null;
@@ -96,6 +104,13 @@ const estAbscisse = (v: unknown): v is number => estNombre(v, -1, LARGEUR + 1);
 
 const estOrdonnee = (v: unknown): v is number => estNombre(v, -60, HAUTEUR + 1);
 
+/** Lit chaque élément d'une liste ; rend `null` si un seul est incohérent. */
+function lireListe<T>(v: unknown, lire: (element: unknown) => T | null): T[] | null {
+  if (!Array.isArray(v)) return null;
+  const liste = v.map(lire);
+  return liste.every((element) => element !== null) ? liste : null;
+}
+
 function lireAstre(v: unknown): AstreSauve | null {
   if (!estObjet(v)) return null;
   const { id, niveau, x, y, angle, vx, vy, va, age, grace, dehors, chaine, dort, promis } = v;
@@ -115,6 +130,13 @@ function lireAstre(v: unknown): AstreSauve | null {
     typeof dort === 'boolean' &&
     (promis === null || estCompte(promis));
   return valide ? { id, niveau, x, y, angle, vx, vy, va, age, grace, dehors, chaine, dort, promis } : null;
+}
+
+function lireAppui(v: unknown): Appui | null {
+  if (!Array.isArray(v) || v.length !== 4) return null;
+  const [a, b, poussee, frottement] = v as unknown[];
+  const participant = (n: unknown): n is number => estCompte(n) || (Number.isInteger(n) && estNombre(n, -PAROIS, -1));
+  return participant(a) && participant(b) && estNombre(poussee, 0, 1e6) && estNombre(frottement, -1e6, 1e6) ? [a, b, poussee, frottement] : null;
 }
 
 function lireEffondrement(v: unknown): Effondrement | null {
@@ -148,13 +170,14 @@ function lireBilan(v: unknown): Bilan | null {
  * nouvelle partie que planter sur une sauvegarde abîmée.
  */
 export function lireSauvegarde(v: unknown): SauvegardePartie | null {
-  if (!estObjet(v) || v.version !== 1 || !Array.isArray(v.astres) || !Array.isArray(v.effondrements)) return null;
+  if (!estObjet(v) || v.version !== 1) return null;
 
-  const astres = v.astres.map(lireAstre);
-  const effondrements = v.effondrements.map(lireEffondrement);
+  const astres = lireListe(v.astres, lireAstre);
+  const appuis = lireListe(v.appuis, lireAppui);
+  const effondrements = lireListe(v.effondrements, lireEffondrement);
   const objets = lireReserve(v.objets);
   const bilan = lireBilan(v.bilan);
-  if (!astres.every((a) => a !== null) || !effondrements.every((e) => e !== null) || !objets || !bilan) return null;
+  if (!astres || !appuis || !effondrements || !objets || !bilan) return null;
 
   const { prochainId, score, courant, suivant, attente, visee, palier, tour, onde, hasard, finie } = v;
   const ids = new Set(astres.map((a) => a.id));
@@ -177,6 +200,7 @@ export function lireSauvegarde(v: unknown): SauvegardePartie | null {
   return {
     version: 1,
     astres,
+    appuis,
     prochainId,
     score,
     courant,

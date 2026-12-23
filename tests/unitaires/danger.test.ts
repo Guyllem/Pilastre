@@ -59,6 +59,18 @@ describe('danger et défaite', () => {
     const bas = partieAvec({ astres: [[4, 5, HAUTEUR - fiche(4).rayon]] });
     avancerDe(bas, 0.1);
     expect(bas.proximite).toBe(0);
+    let sommet = HAUTEUR;
+    const colonne = ([5, 4, 5, 4, 5, 4, 1] as const).map((niveau) => {
+      const { rayon } = fiche(niveau);
+      sommet -= 2 * rayon;
+      return [niveau, 5, sommet + rayon, { dort: true }] as const;
+    });
+    expect(sommet, 'le sommet est encore sous la limite').toBeCloseTo(0.56);
+    const proche = partieAvec({ astres: colonne });
+    avancerDe(proche, 0.1);
+    expect(proche.danger).toBe(0);
+    expect(proche.proximite).toBeGreaterThan(0.2);
+    expect(proche.proximite).toBeLessThan(0.9);
     const haut = partieAvec(pileTropHaute());
     avancerDe(haut, 0.1);
     expect(haut.proximite).toBe(1);

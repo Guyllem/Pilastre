@@ -1,7 +1,7 @@
 import { Box, Circle, World, type Body } from 'planck';
-import { HAUTEUR, LARGEUR } from './constantes.ts';
+import { HAUTEUR, LARGEUR, PAS } from './constantes.ts';
 import { fiche, type Niveau } from './niveaux.ts';
-import type { AstreSauve } from './sauvegarde.ts';
+import type { Appui, AstreSauve } from './sauvegarde.ts';
 
 const GRAVITE = 38;
 const FROTTEMENT = 0.35;
@@ -132,14 +132,15 @@ export class Monde {
     const parois = this.#monde.createBody();
     const epaisseur = 2;
     const hautes = 40;
-    const ajouter = (demiLargeur: number, demiHauteur: number, x: number, y: number) =>
+    const ajouter = (id: number, demiLargeur: number, demiHauteur: number, x: number, y: number) =>
       parois.createFixture({
         shape: new Box(demiLargeur, demiHauteur, { x, y }),
         friction: FROTTEMENT_PAROIS,
+        userData: id,
       });
-    ajouter(largeur, epaisseur, largeur / 2, hauteur + epaisseur);
-    ajouter(epaisseur, hautes, -epaisseur, hauteur - hautes);
-    ajouter(epaisseur, hautes, largeur + epaisseur, hauteur - hautes);
+    ajouter(-1, largeur, epaisseur, largeur / 2, hauteur + epaisseur);
+    ajouter(-2, epaisseur, hautes, -epaisseur, hauteur - hautes);
+    ajouter(-3, epaisseur, hautes, largeur + epaisseur, hauteur - hautes);
 
     this.#monde.on('begin-contact', (contact) => {
       const a = contact.getFixtureA().getBody();
@@ -190,6 +191,7 @@ export class Monde {
       density: rayon ** -0.8,
       friction: FROTTEMENT,
       restitution: REBOND,
+      userData: donnees.id,
     });
     const astre = new AstreEnJeu(donnees, corps);
     corps.setUserData(astre);
@@ -198,14 +200,45 @@ export class Monde {
   }
 
   /**
-   * Remet en place les astres d'une partie enregistrée. Le moteur réveille les corps dont il découvre le
-   * contact : on le laisse les découvrir sans avancer, puis ceux qui dormaient se rendorment.
+   * Remet en place les astres d'une partie enregistrée, avec les forces qui les tenaient.
+   *
+   * Le moteur ne découvre les contacts, et ne réutilise leurs forces, qu'après un premier pas : on le lui
+   * laisse faire, puis tout revient exactement à sa place et ceux qui dormaient se rendorment.
    */
-  reprendre(astres: readonly AstreSauve[]): void {
+  reprendre(astres: readonly AstreSauve[], appuis: readonly Appui[]): void {
     for (const astre of astres) this.ajouter(astre);
-    this.#monde.step(0, ITERATIONS_VITESSE, ITERATIONS_POSITION);
+    this.#monde.step(PAS, ITERATIONS_VITESSE, ITERATIONS_POSITION);
+    for (const { id, x, y, angle, vx, vy, va } of astres) {
+      const { corps } = this.#astres.get(id)!;
+      corps.setTransform({ x, y }, angle);
+      corps.setLinearVelocity({ x: vx, y: vy });
+      corps.setAngularVelocity(va);
+    }
+    const forces = new Map(appuis.map(([a, b, ...force]) => [`${a} ${b}`, force]));
+    for (const { a, b, point } of this.#contacts()) {
+      [point.normalImpulse, point.tangentImpulse] = forces.get(`${a} ${b}`) ?? [0, 0];
+    }
     for (const { id, dort } of astres) if (dort) this.#astres.get(id)!.corps.setAwake(false);
     this.#chocs = [];
+  }
+
+  /** Contacts établis et leurs forces, dans un ordre qui ne dépend que de leurs participants. */
+  get appuis(): Appui[] {
+    return this.#contacts()
+      .sort((c, d) => c.a - d.a || c.b - d.b)
+      .map(({ a, b, point }) => [a, b, arrondir(point.normalImpulse), arrondir(point.tangentImpulse)]);
+  }
+
+  /** Contacts établis : les identifiants des participants, dans l'ordre croissant, et le point où ils se touchent. */
+  #contacts() {
+    const contacts = [];
+    for (let contact = this.#monde.getContactList(); contact; contact = contact.getNext()) {
+      const point = contact.getManifold().points[0];
+      if (!contact.isTouching() || !point) continue;
+      const [a, b] = [contact.getFixtureA(), contact.getFixtureB()].map((forme) => forme.getUserData() as number);
+      contacts.push({ a: Math.min(a!, b!), b: Math.max(a!, b!), point });
+    }
+    return contacts;
   }
 
   retirer(astre: AstreEnJeu): void {

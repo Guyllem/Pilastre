@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { DELAI_DEFLAGRATION, DELAI_LACHER, HAUTEUR, LARGEUR } from '../../src/jeu/constantes.ts';
 import { fiche } from '../../src/jeu/niveaux.ts';
 import { Partie } from '../../src/jeu/partie.ts';
-import { lireSauvegarde } from '../../src/jeu/sauvegarde.ts';
+import { lireSauvegarde, type SauvegardePartie } from '../../src/jeu/sauvegarde.ts';
 import { avancerDe, deType, partieAvec, pileTropHaute } from './outils.ts';
 
 function partieEntamee(graine = 4, lachers = 30): Partie {
@@ -42,11 +43,14 @@ const mesure = (p: Partie) => [
   ]),
 ];
 
+/** Tout sauf les contacts : dans une pile qui bouge, le moteur ne les découvre qu'au pas suivant. */
+const horsContacts = (p: Partie) => ({ ...p.exporter(), appuis: [] });
+
 function verifierLaReprise(partie: Partie): Partie {
   const reprise = rouvrir(partie);
   expect(montre(reprise)).toEqual(montre(partie));
   mesure(reprise).forEach((valeur, i) => expect(valeur, `mesure ${i}`).toBeCloseTo(mesure(partie)[i]!, 4));
-  expect(reprise.exporter()).toEqual(partie.exporter());
+  expect(horsContacts(reprise)).toEqual(horsContacts(partie));
   return reprise;
 }
 
@@ -102,6 +106,22 @@ describe('sauvegarde et reprise', () => {
         expect(Math.hypot(a.x - x, a.y - y), `astre ${id}`).toBeLessThan(0.001);
       }
     }
+  });
+
+  test('une pile encore éveillée ne glisse pas à la reprise : les forces qui la tenaient reviennent avec elle', () => {
+    const vraiePile = lireSauvegarde(JSON.parse(readFileSync(new URL('pile-coincee.json', import.meta.url), 'utf8')))!;
+    const plusGrandEcart = (sauvegarde: SauvegardePartie) => {
+      const reprise = Partie.reprendre(sauvegarde);
+      avancerDe(reprise, 2);
+      return Math.max(...sauvegarde.astres.map(({ id, x, y }) => {
+        const astre = reprise.astres.find((a) => a.id === id)!;
+        return Math.hypot(astre.x - x, astre.y - y);
+      }));
+    };
+    expect(vraiePile.astres.some(({ dort }) => !dort)).toBe(true);
+    expect(Partie.reprendre(vraiePile).exporter()).toEqual(vraiePile);
+    expect(plusGrandEcart({ ...vraiePile, appuis: [] }), 'sans ses forces de contact').toBeGreaterThan(0.4);
+    expect(plusGrandEcart(vraiePile)).toBeLessThan(0.001);
   });
 
   test('fermer entre un contact et la fusion promise ne la fait pas perdre', () => {
@@ -181,6 +201,8 @@ describe('lireSauvegarde refuse une sauvegarde abîmée', () => {
     ['une position nulle', () => ({ ...saine(), astres: [{ ...saine().astres[0], y: null }] })],
     ['deux astres de même numéro', () => ({ ...saine(), astres: [saine().astres[0], saine().astres[0]] })],
     ['un numéro d’astre déjà dépassé', () => ({ ...saine(), prochainId: 1 })],
+    ['un contact incomplet', () => ({ ...saine(), appuis: [[1, 2, 3]] })],
+    ['un contact avec une paroi inconnue', () => ({ ...saine(), appuis: [[-4, 2, 3, 0]] })],
   ])('%s', (_nom, fabrique) => {
     expect(lireSauvegarde(fabrique())).toBeNull();
   });
@@ -188,7 +210,7 @@ describe('lireSauvegarde refuse une sauvegarde abîmée', () => {
   const IMPOSSIBLES = {
     partie: {
       prochainId: -1, score: 1.5, courant: 7, suivant: 0, attente: -1, visee: 11, palier: -1, tour: 0.5, onde: 99, hasard: -1, finie: 'non',
-      effondrements: [{ x: 5, y: 6, reste: 9 }], bilan: null, objets: null, astres: 'aucun',
+      effondrements: [{ x: 5, y: 6, reste: 9 }], bilan: null, objets: null, astres: 'aucun', appuis: [[1, 2, -3, 0]],
     },
     astre: {
       id: 1.5, niveau: 12, x: 99, y: 99, angle: 'droit', vx: 9999, vy: -9999, va: 1e9, age: -1, grace: -5, dehors: -1, chaine: -1, dort: 1, promis: 'oui',

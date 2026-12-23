@@ -7,6 +7,9 @@
 export const LARGEUR = 10;
 export const HAUTEUR = 12;
 
+/** Nombre de parois. Dans un contact, leurs identifiants vont de -1 à -PAROIS ; ceux des astres sont positifs. */
+export const PAROIS = 3;
+
 /** Hauteur du centre de l'astre tenu par le satellite. */
 export const Y_LACHER = -1.9;
 

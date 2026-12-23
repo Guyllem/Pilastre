@@ -81,7 +81,7 @@ export class Partie {
     this.#effondrements = sauvegarde.effondrements.map((effondrement) => ({ ...effondrement }));
     this.#bilan = { ...sauvegarde.bilan };
     this.#finie = sauvegarde.finie;
-    this.#monde.reprendre(sauvegarde.astres);
+    this.#monde.reprendre(sauvegarde.astres, sauvegarde.appuis);
   }
 
   static nouvelle(graine: number): Partie {
@@ -91,6 +91,7 @@ export class Partie {
     return new Partie({
       version: 1,
       astres: [],
+      appuis: [],
       prochainId: 1,
       score: 0,
       courant,
@@ -116,6 +117,7 @@ export class Partie {
     return {
       version: 1,
       astres: this.astres.map((astre) => astre.exporter()),
+      appuis: this.#monde.appuis,
       prochainId: this.#prochainId,
       score: this.#score,
       courant: this.#courant,
