@@ -340,6 +340,18 @@ test.concurrent('céder la main pendant une pause ne laisse aucun dialogue derri
     expect(await page.locator('.accueil').isVisible()).toBe(true);
   }));
 
+test.concurrent('demander la pause à l’instant où la main passe ailleurs n’ouvre que le bon dialogue',
+  avec(POSEE, MOYEN, async ({ page }, expect) => {
+    await jouerOuReprendre(page);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+      localStorage.setItem('pilastre.main', '"une autre fenêtre"');
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+    });
+    expect(await page.getByRole('dialog', { name: 'La partie continue ailleurs' }).isVisible()).toBe(true);
+    expect(await dialogues(page)).toBe(1);
+  }));
+
 test.concurrent('confirmer une nouvelle partie ne ressuscite pas celle que l’autre fenêtre a effacée',
   avec(POSEE, MOYEN, async (jeu, expect) => {
     const { page } = jeu;
@@ -351,6 +363,7 @@ test.concurrent('confirmer une nouvelle partie ne ressuscite pas celle que l’a
     await autre.getByRole('button', { name: 'Tout effacer' }).click();
     await autre.getByRole('dialog', { name: 'Effacer toutes les données ?' }).getByRole('button', { name: 'Tout effacer' }).click();
     await page.bringToFront();
+    await expect.poll(() => lirePartie(page), { message: 'l’effacement met quelques millisecondes à parvenir ici' }).toBeNull();
     await page.getByRole('dialog', { name: 'Commencer une nouvelle partie ?' }).getByRole('button', { name: 'Nouvelle partie' }).click();
     await page.waitForTimeout(400);
     expect((await lirePartie(page))!.score).toBe(0);

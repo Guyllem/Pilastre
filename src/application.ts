@@ -590,6 +590,7 @@ export class Application {
     if (!this.#joue) return;
     this.#annulerLaVisee();
     this.#enregistrer();
+    if (this.#dispossede) return;
     this.#son.figer();
     const reprendre = () => this.#son.degeler(true);
     this.#ouvrir({
