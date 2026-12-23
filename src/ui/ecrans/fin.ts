@@ -53,7 +53,7 @@ export class EcranFin {
           { classe: 'dialogue-page' },
           this.#vignette.element,
           this.#titre,
-          el('p', { classe: 'fin-raison', texte: 'Un astre a touché le grattoir pendant 2 secondes.' }),
+          el('p', { classe: 'fin-raison', texte: 'Un astre a touché le grattoir pendant 2\u00a0secondes.' }),
           this.#score,
           this.#ecart,
           this.#rang,

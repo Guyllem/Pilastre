@@ -150,7 +150,7 @@ test.concurrent('l’écran de fin dit pourquoi la partie s’arrête, et garde 
     await jouerOuReprendre(jeu.page);
     const fin = jeu.page.locator('.fin:not([hidden])');
     await fin.waitFor();
-    expect(await fin.innerText()).toContain('Un astre a touché le grattoir pendant 2 secondes');
+    expect(await fin.innerText()).toContain('Un astre a touché le grattoir pendant 2\u00a0secondes');
     expect(await fin.locator('h2').innerText()).toBe(record === 1 ? 'Nouveau record' : 'La boîte déborde');
     apparences.push(await fin.evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).marginTop]));
     await jeu.fermer();

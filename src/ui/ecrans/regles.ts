@@ -32,7 +32,7 @@ export class ContenuDesRegles {
           { classe: 'regles-etapes' },
           etape([astre(4, 40), signe('+'), astre(4, 40), signe('='), astre(5, 52)], 'Lâche les astres dans la boîte. Deux identiques qui se touchent n’en font plus qu’un, plus grand.'),
           etape([astre(11, 50), signe('+'), astre(11, 50), signe('='), el('span', { classe: 'regle-nova', dessin: ICONES.supernova })], 'Il y en a onze, de Pluton au Soleil. Deux Soleils réunis finissent en supernova.'),
-          etape([el('span', { classe: 'regle-grattoir' }, astre(3, 34), astre(6, 54), astre(2, 28))], 'Un astre qui touche le grattoir pendant 2 secondes, et la partie est perdue.'),
+          etape([el('span', { classe: 'regle-grattoir' }, astre(3, 34), astre(6, 54), astre(2, 28))], 'Un astre qui touche le grattoir pendant 2\u00a0secondes, et la partie est perdue.'),
         ),
         el(
           'div',
