@@ -13,7 +13,7 @@ La partie en cours, les scores et les réglages sont gardés par le navigateur. 
 - Vise, puis lâche un astre dans la boîte. Deux astres identiques qui se touchent fusionnent en un astre plus grand.
 - L'ordre : Pluton, Lune, Mercure, Mars, Vénus, Terre, Neptune, Uranus, Saturne, Jupiter, Soleil. Seuls les cinq premiers se lâchent.
 - Plus l'astre créé est grand, plus il rapporte : de 1 point pour une Lune à 55 pour un Soleil. Deux Soleils finissent en supernova, pour 1 000 points.
-- La partie est perdue quand un astre dépasse du grattoir, en haut de la boîte, pendant 2 secondes. Le grattoir s'enflamme pour prévenir.
+- La partie est perdue quand un astre touche le grattoir, en haut de la boîte, pendant 2 secondes. Le grattoir s'enflamme pour prévenir.
 - Trois objets, un de chaque au départ et trois au maximum. On en regagne à 250, 600, 1 050, 1 600 points, puis de plus en plus loin.
 
 | Objet | Effet |

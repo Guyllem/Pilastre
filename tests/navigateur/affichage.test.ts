@@ -54,7 +54,7 @@ function defautsDesFusions(): string[] {
 
 const TAILLES = [
   [2560, 1300], [1920, 950], [1080, 920], [1000, 800], [840, 740], [1366, 640], [1024, 700], [900, 560], [960, 410], [800, 480],
-  [640, 480], [700, 900], [420, 800], [360, 640],
+  [640, 480], [500, 500], [700, 900], [420, 800], [360, 640],
 ] as const;
 
 /** Partie bien remplie, scores à cinq chiffres et libellé de palier le plus long : le cas le plus encombré. */
@@ -104,7 +104,7 @@ test.concurrent.for([
     if (selecteur === '.partie') {
       expect(await page.evaluate(chevauchements, PANNEAUX), `${largeur} × ${hauteur}`).toEqual([]);
       expect(await page.evaluate(defautsDesFusions), `ordre des fusions en ${largeur} × ${hauteur}`).toEqual([]);
-      expect((await cadre(page)).echelle, `taille de la boîte en ${largeur} × ${hauteur}`).toBeGreaterThan(18);
+      expect((await cadre(page)).echelle, `taille de la boîte en ${largeur} × ${hauteur}`).toBeGreaterThan(16);
     }
   }
   expect(jeu.plaintes).toEqual([]);

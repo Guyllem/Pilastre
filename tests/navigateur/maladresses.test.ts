@@ -134,6 +134,24 @@ for (const taille of [GRAND, [1366, 640], PETIT] as const) {
     }));
 }
 
+for (const taille of [GRAND, PETIT, [420, 800]] as const) {
+  test.concurrent(`rater un bouton de quelques pixels en ${taille.join(' × ')} : le bouton répond quand même, aucun astre n’est lâché`,
+    avec(POSEE, taille, async ({ page }, expect) => {
+      await jouerOuReprendre(page);
+      await page.waitForTimeout(600);
+      const objet = (await page.getByRole('button', { name: /^Étoile/ }).boundingBox())!;
+      for (const [x, y] of [[objet.x + 20, objet.y - 1.5], [objet.x + 20, objet.y + objet.height + 1.5]] as const) {
+        await page.mouse.click(x, y);
+        await page.locator('.consigne:not([hidden])').waitFor();
+        await page.keyboard.press('Escape');
+      }
+      const pause = (await page.getByRole('button', { name: 'Pause' }).boundingBox())!;
+      await page.mouse.click(pause.x - 5, pause.y + pause.height / 2);
+      await page.getByRole('dialog', { name: 'Pause' }).waitFor({ timeout: 2000 });
+      expect(await lachers(page)).toBe(4);
+    }));
+}
+
 test.concurrent('passer sur un bouton d’objet ne déplace plus le satellite',
   avec(POSEE, PETIT, async ({ page }, expect) => {
     await jouerOuReprendre(page);
@@ -145,7 +163,7 @@ test.concurrent('passer sur un bouton d’objet ne déplace plus le satellite',
     expect((await lirePartie(page))!.visee).toBeCloseTo(3, 0);
   }));
 
-for (const taille of [PETIT, [640, 480], [420, 800], [360, 640], [960, 410]] as const) {
+for (const taille of [PETIT, [640, 480], [500, 500], [420, 800], [360, 640], [960, 410]] as const) {
   test.concurrent(`météorite sur l’astre qui dépasse en ${taille.join(' × ')} : la consigne ne le cache pas`,
     avec(COLONNE, taille, async ({ page }, expect) => {
       await jouerOuReprendre(page);

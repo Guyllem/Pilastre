@@ -154,7 +154,6 @@ kbd {
   position: absolute;
   top: 50%;
   left: 50%;
-  translate: -50% -50%;
   pointer-events: none;
 }
 
@@ -482,6 +481,7 @@ kbd {
 }
 
 .pause {
+  position: relative;
   grid-area: pause;
   justify-self: end;
   margin-top: clamp(4px, 1.6vh, 18px);
@@ -514,8 +514,9 @@ kbd {
 }
 
 .objets {
+  --intervalle: clamp(4px, 1.4vh, 14px);
   display: grid;
-  gap: clamp(4px, 1.4vh, 14px);
+  gap: var(--intervalle);
 }
 
 .objet {
@@ -532,6 +533,14 @@ kbd {
   border: 2px solid var(--nuit-claire);
   text-align: left;
   transition: border-color 0.15s, background-color 0.15s;
+}
+
+/* Un bouton se saisit un peu au-delà de son cadre : le rater de peu ne doit ni lâcher un astre, ni prendre le voisin. */
+.objet::after,
+.pause::after {
+  content: '';
+  position: absolute;
+  inset: calc(-2px - var(--intervalle, 12px) / 2);
 }
 
 .objet:hover {
@@ -892,11 +901,18 @@ kbd {
 }
 
 .fin-vignette {
-  width: clamp(92px, 19vh, 168px);
+  --cote-vignette: clamp(92px, 19vh, 168px);
+  width: var(--cote-vignette);
   margin-top: clamp(-120px, -12vh, -60px);
 }
 
+/* Le cerceau d'Uranus descend bien plus bas que son disque. */
+.fin-vignette[data-niveau='8'] {
+  margin-bottom: calc(var(--cote-vignette) * 0.19);
+}
+
 .fin .dialogue-page h2 {
+  position: relative;
   margin-top: 14px;
   padding: 0;
 }
@@ -909,10 +925,12 @@ kbd {
 .fin-raison {
   margin-top: 6px;
   color: var(--papier-doux);
+  line-height: 1.4;
+  text-wrap: balance;
 }
 
 .fin-score {
-  margin-top: 8px;
+  margin-top: 14px;
   font: 400 clamp(2.75rem, 8vh, 4.25rem) / 1.05 var(--titre);
 }
 
@@ -1321,7 +1339,7 @@ input[role='switch']:checked::before {
   }
 
   .objets {
-    gap: 5px;
+    --intervalle: 5px;
   }
 
   .panneau-objets {
@@ -1457,6 +1475,13 @@ input[role='switch']:checked::before {
     margin-top: 4px;
   }
 
+  /* La consigne prend la place du score, le temps de choisir : elle ne cache ainsi aucun astre. */
+  .consigne {
+    grid-area: 1 / 1 / 2 / -1;
+    place-self: stretch;
+    justify-content: center;
+  }
+
   .fusions {
     display: flex;
     align-items: center;
@@ -1500,8 +1525,8 @@ input[role='switch']:checked::before {
   }
 
   .objets {
+    --intervalle: 8px;
     grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
   }
 
   .objet {
@@ -1541,6 +1566,37 @@ input[role='switch']:checked::before {
   .scores-contenu,
   .regles {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Petite fenêtre carrée : les objets se réduisent à leur icône, pour laisser la place à la boîte. */
+@media (max-aspect-ratio: 11/10) and (max-height: 560px) {
+  .ensuite-place {
+    width: 50px;
+    height: 50px;
+  }
+
+  .objet {
+    grid-template: auto / 30px 1fr;
+    grid-template-areas: 'icone allumettes';
+    padding: 3px 6px;
+  }
+
+  .objet-icone {
+    width: 30px;
+    height: 30px;
+  }
+
+  .objet-nom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .allumettes {
+    height: 24px;
   }
 }
 
