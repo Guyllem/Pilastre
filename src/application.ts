@@ -360,10 +360,12 @@ export class Application {
     this.#accueil.element.hidden = ecran !== 'accueil';
     this.#jeu.element.hidden = ecran !== 'partie';
     this.#scores.element.hidden = ecran !== 'scores';
-    if (ecran === 'accueil') {
-      this.#accueil.rafraichir(this.#stockage.lirePartie()?.score ?? null, this.#stockage.disponible);
-    }
+    if (ecran === 'accueil') this.#rafraichirLAccueil();
     this.#mesurer();
+  }
+
+  #rafraichirLAccueil(): void {
+    this.#accueil.rafraichir(this.#stockage.lirePartie()?.score ?? null, this.#stockage.disponible);
   }
 
   /** Sauvegarde la partie en cours. Si une autre fenêtre a pris la main, on s'arrête là. */
@@ -420,6 +422,7 @@ export class Application {
   #choisirUnObjet(objet: Objet): void {
     const partie = this.#partie;
     if (!this.#joue || !partie) return;
+    this.#jeu.zone.focus({ preventScroll: true });
     if (this.#utilisation) {
       const { phase, objet: enCours } = this.#utilisation;
       if (phase === 'lancer') return;
@@ -455,7 +458,6 @@ export class Application {
     if (this.#utilisation?.phase !== 'visee') return;
     this.#quitterLaVisee();
     this.#son.jouer({ type: 'annuler' });
-    this.#jeu.zone.focus({ preventScroll: true });
   }
 
   #quitterLaVisee(): void {
@@ -661,6 +663,7 @@ export class Application {
     window.addEventListener('pagehide', () => this.#enregistrer());
     window.addEventListener('storage', () => {
       if (!this.#stockage.aLaMain) this.#cederLaMain();
+      if (this.#ecran === 'accueil') this.#rafraichirLAccueil();
     });
   }
 

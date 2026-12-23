@@ -1,3 +1,4 @@
+import { fiche, type Niveau } from '../jeu/niveaux.ts';
 import type { Ecart } from '../jeu/palmares.ts';
 
 const NOMBRES = new Intl.NumberFormat('fr-FR');
@@ -38,6 +39,12 @@ export function phraseEcart(ecart: Ecart): string {
     case 'aucun':
       return 'Aucune fusion cette fois';
   }
+}
+
+/** Plus grand astre d'une partie, avec ses supernovas s'il y en a eu. */
+export function phraseApogee(plusGrand: Niveau, supernovas: number): string {
+  const phrase = `Plus grand astre atteint : ${fiche(plusGrand).nomAvecArticle}`;
+  return supernovas > 0 ? `${phrase}, et ${accorder(supernovas, 'supernova')}` : phrase;
 }
 
 /** Place au tableau des scores, ou rien si la partie n'y entre pas. */

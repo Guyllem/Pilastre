@@ -1,0 +1,118 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { ADRESSE, attendrePartie, auRepos, bonneAbscisse, cadre, jouerOuReprendre, lacherEn, lirePalmares, lirePartie, ouvrir, surveiller, type Jeu } from './outils.ts';
+import { QUATRE_ASTRES, situation } from './situations.ts';
+
+let profil: string;
+let jeu: Jeu;
+beforeEach(() => {
+  profil = mkdtempSync(join(tmpdir(), 'pilastre-'));
+});
+afterEach(async () => {
+  await jeu.fermer().catch(() => undefined);
+  rmSync(profil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+test('fermer le navigateur en pleine partie, le rouvrir : on retrouve tout', async () => {
+  jeu = await ouvrir({ profil, donnees: { 'pilastre.regles-vues': true } });
+  await jouerOuReprendre(jeu.page);
+  const repere = await cadre(jeu.page);
+  for (let i = 0; i < 9; i++) {
+    const partie = await attendrePartie(jeu.page, (p) => p.courant !== null && p.bilan.lachers === i);
+    await lacherEn(jeu.page, repere, i % 3 === 0 ? 1 + ((i * 2.7) % 8) : bonneAbscisse(partie));
+  }
+  await jeu.page.keyboard.press('3');
+  await attendrePartie(jeu.page, (p) => p.onde > 0);
+  const avant = await attendrePartie(jeu.page, auRepos);
+  expect(avant.astres.length).toBeGreaterThan(2);
+  expect(avant.objets.onde).toBe(0);
+  await jeu.fermer();
+
+  jeu = await ouvrir({ profil });
+  const { page } = jeu;
+  expect(await page.locator('.menu .principal').innerText()).toMatch(/Reprendre la partie/);
+  await jouerOuReprendre(page);
+  await page.waitForTimeout(1300);
+  const apres = (await lirePartie(page))!;
+
+  expect(apres.score).toBe(avant.score);
+  expect(apres.objets).toEqual(avant.objets);
+  expect([apres.courant ?? apres.suivant, apres.palier]).toEqual([avant.courant ?? avant.suivant, avant.palier]);
+  expect(apres.astres.map((a) => [a.id, a.niveau])).toEqual(avant.astres.map((a) => [a.id, a.niveau]));
+  for (const astre of apres.astres) {
+    const depart = avant.astres.find((a) => a.id === astre.id)!;
+    expect(Math.hypot(astre.x - depart.x, astre.y - depart.y)).toBeLessThan(0.08);
+  }
+  expect(jeu.plaintes).toEqual([]);
+});
+
+test('fermer juste après un lâcher : l’astre en chute n’est pas perdu', async () => {
+  jeu = await ouvrir({ profil, donnees: { 'pilastre.regles-vues': true } });
+  await jouerOuReprendre(jeu.page);
+  await lacherEn(jeu.page, await cadre(jeu.page), 7);
+  await jeu.page.waitForTimeout(150);
+  await jeu.fermer();
+
+  jeu = await ouvrir({ profil });
+  await jouerOuReprendre(jeu.page);
+  const partie = await attendrePartie(jeu.page, auRepos);
+  expect(partie.astres).toHaveLength(1);
+  expect(partie.astres[0]!.x).toBeCloseTo(7, 0);
+  expect(partie.astres[0]!.y).toBeGreaterThan(9);
+});
+
+test('ouvert deux fois : la fenêtre oubliée cède la main et n’écrase rien', async () => {
+  jeu = await ouvrir({ profil, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': situation(QUATRE_ASTRES, { score: 40 }) } });
+  const premiere = jeu.page;
+  await jouerOuReprendre(premiere);
+  await premiere.waitForTimeout(300);
+
+  const seconde = await jeu.contexte.newPage();
+  surveiller(jeu, seconde);
+  await seconde.goto(ADRESSE);
+  await jouerOuReprendre(seconde);
+  await lacherEn(seconde, await cadre(seconde), 5);
+  await seconde.waitForTimeout(1500);
+  const recente = (await lirePartie(seconde))!;
+  expect(recente.bilan.lachers).toBe(5);
+
+  await premiere.bringToFront();
+  await expect.poll(() => premiere.getByRole('dialog', { name: 'La partie continue ailleurs' }).isVisible()).toBe(true);
+  await premiere.waitForTimeout(1500);
+  expect((await lirePartie(premiere))!.bilan.lachers).toBe(5);
+
+  await premiere.getByRole('button', { name: 'Reprendre ici' }).click();
+  await premiere.waitForTimeout(500);
+  expect(await premiere.getByRole('dialog').count()).toBe(0);
+  expect((await lirePartie(premiere))!.astres.length).toBe(recente.astres.length);
+  expect(jeu.plaintes).toEqual([]);
+});
+
+test('abandonner une partie demande confirmation et garde son score', async () => {
+  jeu = await ouvrir({ profil, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': situation(QUATRE_ASTRES, { score: 87 }) } });
+  const { page } = jeu;
+  await page.getByRole('button', { name: 'Nouvelle partie' }).click();
+  const dialogue = page.getByRole('dialog', { name: 'Commencer une nouvelle partie ?' });
+  await dialogue.getByRole('button', { name: 'Garder ma partie' }).click();
+  expect((await lirePartie(page))!.score).toBe(87);
+
+  await page.getByRole('button', { name: 'Nouvelle partie' }).click();
+  await dialogue.getByRole('button', { name: 'Nouvelle partie' }).click();
+  await page.waitForTimeout(400);
+  expect((await lirePartie(page))!.score).toBe(0);
+  expect((await lirePalmares(page))!.meilleures.map((m) => m.score)).toEqual([87]);
+});
+
+test('un accueil resté ouvert suit la partie jouée dans l’autre fenêtre', async () => {
+  jeu = await ouvrir({ profil, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': situation(QUATRE_ASTRES, { score: 40 }) } });
+  const accueil = jeu.page;
+  expect(await accueil.locator('.menu .principal').innerText()).toMatch(/40\s+points/);
+  const seconde = await jeu.contexte.newPage();
+  await seconde.goto(ADRESSE);
+  await seconde.getByRole('button', { name: 'Réglages' }).click();
+  await seconde.getByRole('button', { name: 'Tout effacer' }).click();
+  await seconde.getByRole('dialog', { name: 'Effacer toutes les données ?' }).getByRole('button', { name: 'Tout effacer' }).click();
+  await expect.poll(() => accueil.locator('.menu .principal').innerText()).toBe('Jouer');
+});

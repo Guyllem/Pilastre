@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { accorder, dateDePartie, duree, nombre, phraseEcart, rangEnToutesLettres } from '../../src/ui/texte.ts';
+import { accorder, dateDePartie, duree, nombre, phraseApogee, phraseEcart, rangEnToutesLettres } from '../../src/ui/texte.ts';
 
 /** Les espaces insécables, fines ou non, comptent comme des espaces simples pour la lecture du test. */
 const lisible = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
@@ -46,4 +46,12 @@ describe('textes', () => {
     expect(rangEnToutesLettres(2)).toBe('2e meilleure partie');
     expect(rangEnToutesLettres(null)).toBe('');
   });
+});
+
+test('le plus grand astre atteint est toujours nommé, supernova comprise', () => {
+  const lisible = (texte: string) => texte.replaceAll('\u00a0', ' ');
+  expect(lisible(phraseApogee(9, 0))).toBe('Plus grand astre atteint : Saturne');
+  expect(lisible(phraseApogee(2, 0))).toBe('Plus grand astre atteint : la Lune');
+  expect(lisible(phraseApogee(11, 1))).toBe('Plus grand astre atteint : le Soleil, et 1 supernova');
+  expect(lisible(phraseApogee(11, 3))).toBe('Plus grand astre atteint : le Soleil, et 3 supernovas');
 });

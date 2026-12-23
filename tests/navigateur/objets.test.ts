@@ -1,0 +1,144 @@
+import { test, type ExpectStatic, type TestContext } from 'vitest';
+import { HAUTEUR, LARGEUR } from '../../src/jeu/constantes.ts';
+import { fiche } from '../../src/jeu/niveaux.ts';
+import { attendrePartie, cadre, jouerOuReprendre, lirePartie, ouvrir, type Jeu } from './outils.ts';
+import { QUATRE_ASTRES, situation } from './situations.ts';
+
+type Essai = (page: Jeu['page'], expect: ExpectStatic) => Promise<void>;
+
+/** Test qui ouvre le jeu sur une partie préparée, joue l'essai, et vérifie que la console est restée muette. */
+function avec(partie: ReturnType<typeof situation>, essai: Essai) {
+  return async ({ expect }: Pick<TestContext, 'expect'>): Promise<void> => {
+    const jeu = await ouvrir({ donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': partie } });
+    try {
+      await jouerOuReprendre(jeu.page);
+      await jeu.page.waitForTimeout(250);
+      await essai(jeu.page, expect);
+      expect(jeu.plaintes).toEqual([]);
+    } finally {
+      await jeu.fermer();
+    }
+  };
+}
+
+async function cliquerSur(page: Jeu['page'], x: number, y: number): Promise<void> {
+  const point = (await cadre(page)).versEcran(x, y);
+  await page.mouse.move(point.x, point.y);
+  await page.waitForTimeout(80);
+  await page.mouse.down();
+  await page.mouse.up();
+}
+
+const niveaux = (partie: ReturnType<typeof situation>) => partie.astres.map((a) => a.niveau).sort((a, b) => a - b);
+const consigne = (page: Jeu['page']) => page.locator('.consigne');
+const bandeau = (page: Jeu['page']) => page.locator('.bandeau').innerText();
+
+test.concurrent('météorite à la souris : on choisit, on clique, l’astre disparaît',
+  avec(situation(QUATRE_ASTRES), async (page, expect) => {
+    await page.getByRole('button', { name: /^Météorite/ }).click();
+    await expect.poll(() => consigne(page).innerText()).toContain('Choisis l’astre à détruire');
+    await cliquerSur(page, 3.8, HAUTEUR - 1.1);
+    const partie = await attendrePartie(page, (p) => p.objets.meteorite === 0);
+    expect(niveaux(partie)).toEqual([3, 4, 5]);
+    expect(partie.objets).toEqual({ meteorite: 0, etoile: 1, onde: 1 });
+    expect(await consigne(page).isVisible()).toBe(false);
+  }));
+
+test.concurrent('étoile filante au clavier : l’astre choisi grandit d’un niveau',
+  avec(situation([QUATRE_ASTRES[1]!]), async (page, expect) => {
+    await page.keyboard.press('2');
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(100);
+    await page.keyboard.press('Enter');
+    const partie = await attendrePartie(page, (p) => p.objets.etoile === 0);
+    expect(niveaux(partie)).toEqual([7]);
+  }));
+
+test.concurrent('onde gravitationnelle : effet immédiat sur toute la boîte, puis le calme',
+  avec(situation(QUATRE_ASTRES), async (page, expect) => {
+    await page.getByRole('button', { name: /^Onde/ }).click();
+    const pendant = await attendrePartie(page, (p) => p.onde > 0 && p.onde < 1);
+    expect(pendant.objets.onde).toBe(0);
+    expect(pendant.astres.filter((a) => Math.hypot(a.vx, a.vy) > 0.3).length).toBeGreaterThanOrEqual(3);
+    await attendrePartie(page, (p) => p.onde === 0);
+  }));
+
+test.concurrent.for([
+  ['Échap', (page: Jeu['page']) => page.keyboard.press('Escape')],
+  ['le bouton Annuler', (page: Jeu['page']) => page.getByRole('button', { name: 'Annuler' }).click()],
+  ['un clic droit', (page: Jeu['page']) => page.locator('.zone-jeu').click({ button: 'right' })],
+  ['un second clic sur l’objet', (page: Jeu['page']) => page.getByRole('button', { name: /^Météorite/ }).click()],
+] as const)('annuler avec %s ne coûte rien', ([, annuler], contexte) =>
+  avec(situation(QUATRE_ASTRES), async (page, expect) => {
+    await page.getByRole('button', { name: /^Météorite/ }).click();
+    await expect.poll(() => consigne(page).isVisible()).toBe(true);
+    await annuler(page);
+    await expect.poll(() => consigne(page).isVisible()).toBe(false);
+    await page.waitForTimeout(1200);
+    const partie = (await lirePartie(page))!;
+    expect(partie.objets).toEqual({ meteorite: 1, etoile: 1, onde: 1 });
+    expect(partie.astres).toHaveLength(4);
+    expect(partie.bilan.lachers).toBe(4);
+  })(contexte));
+
+test.concurrent('cliquer dans le vide pendant la visée ne fait rien : ni lâcher, ni objet perdu',
+  avec(situation(QUATRE_ASTRES), async (page, expect) => {
+    await page.keyboard.press('1');
+    await cliquerSur(page, 5, 3);
+    await page.waitForTimeout(400);
+    expect(await consigne(page).isVisible()).toBe(true);
+    const partie = (await lirePartie(page))!;
+    expect(partie.bilan.lachers).toBe(4);
+    expect(partie.objets.meteorite).toBe(1);
+  }));
+
+test.concurrent('l’étoile filante est refusée sur le Soleil, avec une explication',
+  avec(situation([[11, 5, HAUTEUR - fiche(11).rayon]]), async (page, expect) => {
+    await page.keyboard.press('2');
+    await cliquerSur(page, 5, HAUTEUR - 3);
+    await expect.poll(() => bandeau(page)).toContain('Le Soleil est déjà au sommet');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(1200);
+    const partie = (await lirePartie(page))!;
+    expect(niveaux(partie)).toEqual([11]);
+    expect(partie.objets.etoile).toBe(1);
+  }));
+
+const vide = situation([], { objets: { meteorite: 0, etoile: 1, onde: 1 } });
+
+test.concurrent('un objet épuisé et une boîte vide sont refusés avec une raison',
+  avec({ ...vide, bilan: { ...vide.bilan, lachers: 1 } }, async (page, expect) => {
+    await page.keyboard.press('1');
+    await expect.poll(() => bandeau(page)).toContain('Plus de météorite');
+    await page.keyboard.press('3');
+    await expect.poll(() => bandeau(page)).toContain('La boîte est encore vide');
+    expect((await lirePartie(page))!.objets.onde).toBe(1);
+  }));
+
+/** Deux Soleils ne tiennent dans la boîte qu'en biais : le second s'appuie sur le premier. */
+const r = fiche(11).rayon;
+const appui = HAUTEUR - r - Math.sqrt((2 * r) ** 2 - (LARGEUR - 2 * r) ** 2);
+
+test.concurrent('deux Soleils : la supernova rapporte son bonus et rend des objets',
+  avec(situation([[11, r, HAUTEUR - r], [11, LARGEUR - r, appui]]), async (page, expect) => {
+    const partie = await attendrePartie(page, (p) => p.score > 0);
+    expect(partie.score).toBe(1000);
+    expect(partie.astres).toEqual([]);
+    expect(partie.bilan.supernovas).toBe(1);
+    expect(partie.objets).toEqual({ meteorite: 2, etoile: 2, onde: 1 });
+  }));
+
+test.concurrent('après un clic sur un objet, Espace lâche un astre au lieu de redéclencher l’objet',
+  avec(situation(QUATRE_ASTRES, { objets: { meteorite: 0, etoile: 1, onde: 3 } }), async (page, expect) => {
+    await page.getByRole('button', { name: /^Onde/ }).click();
+    await attendrePartie(page, (p) => p.objets.onde === 2);
+    await page.waitForTimeout(1800);
+    await page.keyboard.press('Space');
+    const partie = await attendrePartie(page, (p) => p.bilan.lachers === 5);
+    expect(partie.objets.onde).toBe(2);
+
+    await page.getByRole('button', { name: /^Météorite/ }).click();
+    await page.waitForTimeout(700);
+    await page.keyboard.press('Space');
+    await attendrePartie(page, (p) => p.bilan.lachers === 6);
+  }));

@@ -62,6 +62,7 @@ export class EcranPartie {
   readonly #consigne = el('div', { classe: 'consigne', hidden: true });
   readonly #consigneTexte = el('p');
   readonly #bandeau = el('p', { classe: 'bandeau', role: 'status' });
+  readonly #commandes: HTMLElement[];
   #affiche = { score: 0, cible: 0 };
   #plusGrand: Niveau | 0 = 0;
   #finDuBandeau = 0;
@@ -97,15 +98,19 @@ export class EcranPartie {
       el('button', { type: 'button', classe: 'bouton neutre', sur: { click: actions.annuler } }, el('span', { texte: 'Annuler' })),
     );
 
+    const pause = el('button', { type: 'button', classe: 'bouton-icone pause', 'aria-label': 'Pause', title: 'Pause (Échap)', dessin: ICONES.pause, sur: { click: actions.pause } });
+    const panneauObjets = el('div', { classe: 'panneau-objets' }, objets, el('div', { classe: 'palier' }, this.#palierTexte, this.#palierJauge));
+    this.#commandes = [pause, panneauObjets, this.zone];
+
     this.element = el(
       'section',
       { classe: 'ecran partie', 'aria-label': 'Partie en cours' },
       el('div', { classe: 'panneau-score' }, el('p', { classe: 'score' }, this.#score, this.#unite), this.#record),
       liste,
       this.zone,
-      el('button', { type: 'button', classe: 'bouton-icone pause', 'aria-label': 'Pause', title: 'Pause (Échap)', dessin: ICONES.pause, sur: { click: actions.pause } }),
+      pause,
       el('div', { classe: 'ensuite' }, el('p', { texte: 'Ensuite' }), this.placeDuSuivant),
-      el('div', { classe: 'panneau-objets' }, objets, el('div', { classe: 'palier' }, this.#palierTexte, this.#palierJauge)),
+      panneauObjets,
       this.#consigne,
       this.#bandeau,
     );
@@ -126,6 +131,7 @@ export class EcranPartie {
     this.#affiche.cible = partie.score;
     this.#record.textContent = record > 0 ? `Record : ${nombre(Math.max(record, partie.score))}` : 'Premier record à établir';
     this.#record.classList.toggle('battu', record > 0 && partie.score > record);
+    for (const commande of this.#commandes) commande.inert = partie.finie;
     this.placeDuSuivant.setAttribute('aria-label', fiche(partie.suivant).nom);
 
     const atteint = partie.bilan.lachers > 0 ? partie.bilan.plusGrand : 0;

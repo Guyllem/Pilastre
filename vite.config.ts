@@ -20,5 +20,18 @@ function livrerALaRacine(): Plugin {
 export default defineConfig({
   plugins: [viteSingleFile({ outputFileName: NOM_DU_JEU }), livrerALaRacine()],
   build: { target: 'es2022', emptyOutDir: true },
-  test: { environment: 'node', include: ['tests/unitaires/**/*.test.ts'] },
+  test: {
+    projects: [
+      { test: { name: 'unitaires', include: ['tests/unitaires/**/*.test.ts'] } },
+      {
+        test: {
+          name: 'navigateur',
+          include: ['tests/navigateur/**/*.test.ts'],
+          testTimeout: 60_000,
+          hookTimeout: 30_000,
+          maxWorkers: 4,
+        },
+      },
+    ],
+  },
 });

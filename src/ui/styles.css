@@ -27,6 +27,7 @@
   --texte: 'Kiwi Maru', Georgia, serif;
 
   --filet: 3px solid var(--papier);
+  --voile: radial-gradient(circle, var(--nuit-profonde) 1.7px, transparent 2.1px) 0 0 / 6px 6px, rgb(11 28 32 / 0.6);
   --calage: cubic-bezier(0.25, 1.35, 0.45, 1);
 
   color-scheme: dark;
@@ -365,16 +366,18 @@ kbd {
 /* ---------- Partie ---------- */
 
 .partie {
-  --cote: clamp(150px, 17.5vw, 264px);
+  --boite: calc((100dvh - 16px) * 0.653);
+  --ecart: clamp(10px, 2vw, 36px);
+  --cote: clamp(140px, calc((100vw - 24px - var(--boite)) / 2 - 2 * var(--ecart)), 264px);
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template: auto auto minmax(0, 1fr) / 1fr var(--cote) minmax(0, calc((100dvh - 16px) * 0.653)) var(--cote) 1fr;
+  grid-template: auto auto minmax(0, 1fr) / 1fr var(--cote) minmax(0, var(--boite)) var(--cote) 1fr;
   grid-template-areas:
     '. score zone pause .'
-    '. fusions zone ensuite .'
+    '. score zone ensuite .'
     '. fusions zone objets .';
-  column-gap: clamp(10px, 2vw, 36px);
+  column-gap: var(--ecart);
   padding: 8px 12px;
 }
 
@@ -435,7 +438,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.7em;
+  gap: 0.5em;
   height: var(--taille);
   color: var(--papier-doux);
   opacity: 0.62;
@@ -453,7 +456,7 @@ kbd {
 .fusions .vignette {
   order: 2;
   width: var(--taille);
-  margin-inline: calc((7vh - var(--taille)) / 2);
+  margin-inline: calc((9vh - var(--taille)) / 2);
 }
 
 .fusions-nom {
@@ -723,9 +726,7 @@ kbd {
 }
 
 .dialogue::backdrop {
-  background:
-    radial-gradient(circle, var(--nuit-profonde) 1.7px, transparent 2.1px) 0 0 / 6px 6px,
-    rgb(11 28 32 / 0.6);
+  background: var(--voile);
 }
 
 @keyframes poser {
@@ -772,15 +773,22 @@ kbd {
 }
 
 .fin {
-  grid-area: zone;
-  align-self: center;
-  justify-self: center;
+  position: absolute;
+  inset: 0;
   z-index: 3;
-  width: min(452px, calc(100vw - 28px));
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: clamp(70px, 14vh, 140px) 14px 14px;
+  background: var(--voile);
+  text-align: center;
+}
+
+.fin-etiquette {
+  width: min(452px, 100%);
   padding: 7px;
   border: var(--filet);
   background: var(--nuit);
-  text-align: center;
   animation: poser 0.32s var(--calage);
 }
 
@@ -1148,6 +1156,31 @@ input[role='switch']:checked::before {
     font-size: 0.875rem;
   }
 
+  .ensuite-place {
+    height: clamp(58px, 14.5vh, 90px);
+  }
+
+  .objets {
+    gap: 5px;
+  }
+
+  .panneau-objets {
+    padding-bottom: 12px;
+  }
+
+  .palier {
+    margin-top: 8px;
+  }
+
+  .palier-texte {
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+
+  .palier-jauge {
+    margin-top: 6px;
+  }
+
   .menu .bouton small {
     display: inline;
     margin-left: 0.6em;
@@ -1156,6 +1189,41 @@ input[role='switch']:checked::before {
   .lien {
     padding: 0.08em 0;
     font-size: 1.25rem;
+  }
+}
+
+/* ---------- Petites fenêtres presque carrées : le nom de l'objet passe sous son icône ---------- */
+
+@media (max-width: 780px) and (min-aspect-ratio: 11/10) {
+  .objet {
+    grid-template: auto auto / 28px 1fr;
+    grid-template-areas:
+      'icone allumettes'
+      'nom nom';
+    gap: 1px 10px;
+    padding: 3px 8px 5px;
+  }
+
+  .objet-icone {
+    width: 28px;
+    height: 28px;
+  }
+
+  .objet-nom {
+    font-size: 0.8125rem;
+  }
+
+  .objet kbd {
+    display: none;
+  }
+
+  .ensuite-place {
+    height: 56px;
+  }
+
+  .score {
+    flex-direction: column;
+    align-items: flex-end;
   }
 }
 
@@ -1265,7 +1333,7 @@ input[role='switch']:checked::before {
     grid-template-areas:
       'icone allumettes'
       'nom nom';
-    padding: 6px 8px 8px;
+    padding: 6px 5px 8px 6px;
   }
 
   .objet-icone {
