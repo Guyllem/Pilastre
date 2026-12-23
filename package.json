@@ -15,8 +15,6 @@
     "planck": "^1.5.1"
   },
   "devDependencies": {
-    "@fontsource/galindo": "^5.3.1",
-    "@fontsource/kiwi-maru": "^5.3.2",
     "@types/node": "^24.19.5",
     "playwright": "^1.66.1",
     "typescript": "^7.1.2",
