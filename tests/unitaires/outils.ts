@@ -1,7 +1,23 @@
 import type { Evenement } from '../../src/jeu/evenements.ts';
 import type { Niveau } from '../../src/jeu/niveaux.ts';
+import type { Palmares } from '../../src/jeu/palmares.ts';
 import { Partie } from '../../src/jeu/partie.ts';
 import { ASTRE_NEUF, type AstreSauve, type SauvegardePartie } from '../../src/jeu/sauvegarde.ts';
+
+/** Le palmarès d'avant la première partie. */
+export const PALMARES_VIDE: Palmares = {
+  meilleures: [],
+  stats: {
+    parties: 0,
+    points: 0,
+    fusions: 0,
+    lachers: 0,
+    supernovas: 0,
+    objetsUtilises: 0,
+    duree: 0,
+    plusGrand: null,
+  },
+};
 
 export type AstreDonne = readonly [niveau: Niveau, x: number, y: number, plus?: Partial<AstreSauve>];
 

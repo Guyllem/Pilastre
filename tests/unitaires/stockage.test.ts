@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { Partie } from '../../src/jeu/partie.ts';
-import { PALMARES_VIDE, inscrire } from '../../src/jeu/palmares.ts';
+import { inscrire } from '../../src/jeu/palmares.ts';
 import { REGLAGES_PAR_DEFAUT } from '../../src/jeu/reglages.ts';
 import { BoiteEnMemoire, Stockage } from '../../src/jeu/stockage.ts';
+import { PALMARES_VIDE } from './outils.ts';
 
 const resultat = {
   score: 300, date: 5, plusGrand: 6, fusions: 3, lachers: 8, supernovas: 0, objetsUtilises: 0, duree: 40,

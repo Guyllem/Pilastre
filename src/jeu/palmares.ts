@@ -36,20 +36,6 @@ export type Ecart =
   | { type: 'egale' }
   | { type: 'battu' | 'manque'; ecart: number };
 
-export const PALMARES_VIDE: Palmares = {
-  meilleures: [],
-  stats: {
-    parties: 0,
-    points: 0,
-    fusions: 0,
-    lachers: 0,
-    supernovas: 0,
-    objetsUtilises: 0,
-    duree: 0,
-    plusGrand: null,
-  },
-};
-
 export function record(palmares: Palmares): number {
   return palmares.meilleures[0]?.score ?? 0;
 }

@@ -1,6 +1,7 @@
 import { test, type ExpectStatic } from 'vitest';
 import { fiche } from '../../src/jeu/niveaux.ts';
-import { inscrire, PALMARES_VIDE } from '../../src/jeu/palmares.ts';
+import { inscrire } from '../../src/jeu/palmares.ts';
+import { PALMARES_VIDE } from '../unitaires/outils.ts';
 import { bonneAbscisse, cadre, jouerOuReprendre, lacherEn, lirePalmares, lirePartie, noterLesAnnonces, ouvrir, type Jeu } from './outils.ts';
 import { auBordDeLaDefaite } from './situations.ts';
 

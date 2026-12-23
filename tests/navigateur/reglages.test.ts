@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
-import { inscrire, PALMARES_VIDE } from '../../src/jeu/palmares.ts';
+import { inscrire } from '../../src/jeu/palmares.ts';
+import { PALMARES_VIDE } from '../unitaires/outils.ts';
 import { jouerOuReprendre, lirePartie, lireStockage, ouvrir, type Jeu } from './outils.ts';
 import { QUATRE_ASTRES, situation } from './situations.ts';
 

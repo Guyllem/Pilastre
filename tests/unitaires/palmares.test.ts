@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import {
-  PALMARES_VIDE,
   ecartAuRecord,
   inscrire,
   lirePalmares,
   record,
   type ResultatPartie,
 } from '../../src/jeu/palmares.ts';
+import { PALMARES_VIDE } from './outils.ts';
 
 const resultat = (score: number, plus: Partial<ResultatPartie> = {}): ResultatPartie => ({
   score,
