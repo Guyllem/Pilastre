@@ -55,6 +55,22 @@ test.concurrent('étoile filante au clavier : l’astre choisi grandit d’un ni
     expect(niveaux(partie)).toEqual([7]);
   }));
 
+test.concurrent('prendre un objet pendant l’onde la laisse finir de secouer, puis le temps se fige',
+  avec(situation(QUATRE_ASTRES), async (page, expect) => {
+    await page.keyboard.press('3');
+    await page.waitForTimeout(200);
+    await page.keyboard.press('1');
+    await expect.poll(() => consigne(page).isVisible()).toBe(true);
+    await page.waitForTimeout(3000);
+    expect(await consigne(page).isVisible()).toBe(true);
+    await page.keyboard.press('p');
+    await page.getByRole('dialog', { name: 'Pause' }).waitFor();
+    const partie = (await lirePartie(page))!;
+    expect(partie.onde).toBe(0);
+    expect(partie.objets).toEqual({ meteorite: 1, etoile: 1, onde: 0 });
+    expect(partie.bilan.duree).toBeLessThan(2.6);
+  }));
+
 test.concurrent('onde gravitationnelle : effet immédiat sur toute la boîte, puis le calme',
   avec(situation(QUATRE_ASTRES), async (page, expect) => {
     await page.getByRole('button', { name: /^Onde/ }).click();

@@ -30,3 +30,16 @@ export function battement(tension: number): { force: number; periode: number } {
 export function voile(tension: number): { frequence: number; volume: number } {
   return { frequence: 3000 * 0.2 ** tension, volume: 1 - 0.4 * tension };
 }
+
+/**
+ * Retient jusqu'où, et jusqu'à quand, la musique s'efface derrière les grands effets : un effet plus
+ * léger ne la fait pas revenir avant l'heure. `reste` va de 0 à 1, les temps sont en secondes.
+ */
+export function creerEffacement(): (reste: number, instant: number, duree: number) => { reste: number; fin: number } {
+  let enCours = { reste: 1, fin: -Infinity };
+  return (reste, instant, duree) => {
+    const fin = instant + duree;
+    enCours = instant < enCours.fin ? { reste: Math.min(reste, enCours.reste), fin: Math.max(fin, enCours.fin) } : { reste, fin };
+    return enCours;
+  };
+}

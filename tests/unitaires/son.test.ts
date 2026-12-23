@@ -13,7 +13,7 @@ import {
   type NomSection,
 } from '../../src/son/harmonie.ts';
 import { creerLimiteurImpacts, type ImpactAdmis } from '../../src/son/impacts.ts';
-import { battement, gainPerceptif, lisserTension, voile } from '../../src/son/dynamique.ts';
+import { battement, creerEffacement, gainPerceptif, lisserTension, voile } from '../../src/son/dynamique.ts';
 import { creerMoteurSon } from '../../src/son/moteur.ts';
 import { creerMusique } from '../../src/son/musique.ts';
 import type { Instrument, Note } from '../../src/son/note.ts';
@@ -550,6 +550,15 @@ describe('volumes et tension', () => {
     expect(lisserTension(1, 0, 12)).toBeLessThan(0.02);
     expect(lisserTension(0.4, 1, 1000)).toBeLessThanOrEqual(1);
     expect(lisserTension(0.4, 0.4, 0.1)).toBeCloseTo(0.4, 10);
+  });
+
+  it('un effet léger ne relâche pas la musique effacée par un plus grand', () => {
+    const effacer = creerEffacement();
+    expect(effacer(0.12, 10, 4.2)).toEqual({ reste: 0.12, fin: 14.2 });
+    expect(effacer(0.3, 10, 2.4)).toEqual({ reste: 0.12, fin: 14.2 });
+    expect(effacer(0.5, 13.6, 1.4)).toEqual({ reste: 0.12, fin: 15 });
+    expect(effacer(0.5, 20, 1.4)).toEqual({ reste: 0.5, fin: 21.4 });
+    expect(effacer(0.1, 20.5, 5)).toEqual({ reste: 0.1, fin: 25.5 });
   });
 
   it('avance de la même façon quel que soit le découpage du temps', () => {

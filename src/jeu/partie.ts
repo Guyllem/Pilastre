@@ -164,6 +164,11 @@ export class Partie {
     return this.#onde;
   }
 
+  /** Vrai tant qu'une onde secoue la boîte ou qu'une supernova s'apprête à la souffler. */
+  get agitee(): boolean {
+    return this.#onde > 0 || this.#effondrements.length > 0;
+  }
+
   /** Abscisse visée, tenue entre les parois selon la taille de l'astre en main. */
   get visee(): number {
     const { rayon } = fiche(this.#courant ?? this.#suivant);

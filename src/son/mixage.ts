@@ -1,4 +1,4 @@
-import { voile } from './dynamique.ts';
+import { creerEffacement, voile } from './dynamique.ts';
 import type { Sorties } from './instruments.ts';
 import type { Instrument } from './note.ts';
 import { SALLES, calculerReponse, type Salle } from './reverberation.ts';
@@ -211,6 +211,7 @@ export function creerMixage(ctx: BaseAudioContext, gains: Gains): Mixage {
   effets.somme.connect(passeHautEffets).connect(douceur).connect(effets.volume);
 
   const bougerRideau = creerRampe(rideau.gain, 1);
+  const effacer = creerEffacement();
   let tensionVoilee = 0;
 
   return {
@@ -226,9 +227,10 @@ export function creerMixage(ctx: BaseAudioContext, gains: Gains): Mixage {
       retrait.gain.setTargetAtTime(volume, instant, 0.12);
     },
     effacerMusique(reste, instant, duree) {
+      const effet = effacer(reste, instant, duree);
       effacement.gain.cancelScheduledValues(instant);
-      effacement.gain.setTargetAtTime(reste, instant, 0.09);
-      effacement.gain.setTargetAtTime(1, instant + duree, 0.9);
+      effacement.gain.setTargetAtTime(effet.reste, instant, 0.09);
+      effacement.gain.setTargetAtTime(1, effet.fin, 0.9);
     },
     ouvrir: (instant) => bougerRideau(1, instant, FONDU),
     fermer: (instant) => bougerRideau(0, instant, RIDEAU),

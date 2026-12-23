@@ -1,7 +1,7 @@
 import type { Page } from 'playwright';
 import { afterEach, expect, test } from 'vitest';
 import { partieAvec, pileTropHaute } from '../unitaires/outils.ts';
-import { jouerOuReprendre, lirePartie, ouvrir, type Jeu } from './outils.ts';
+import { ADRESSE, jouerOuReprendre, lirePartie, ouvrir, type Jeu } from './outils.ts';
 
 let jeu: Jeu;
 afterEach(async () => {
@@ -13,12 +13,21 @@ interface Sonde {
   contexte: AudioContext | null;
   /** Plus forte amplitude entendue depuis le dernier relevé. */
   crete: number;
+  /** Nombre de sons lancés depuis l'ouverture. */
+  lances: number;
 }
 
 /** Écoute ce qui part vers les haut-parleurs, sans rien changer au jeu. */
 function poserUneSonde(): void {
-  const sonde: Sonde = { contexte: null, crete: 0 };
+  const sonde: Sonde = { contexte: null, crete: 0, lances: 0 };
   Object.assign(window, { sonde });
+  for (const { prototype } of [OscillatorNode, AudioBufferSourceNode]) {
+    const demarrer = prototype.start as (...args: unknown[]) => void;
+    prototype.start = function (this: AudioScheduledSourceNode, ...args: unknown[]) {
+      sonde.lances++;
+      demarrer.apply(this, args);
+    };
+  }
   const brancher = AudioNode.prototype.connect as (this: AudioNode, ...cible: unknown[]) => AudioNode;
   AudioNode.prototype.connect = function (this: AudioNode, ...cible: unknown[]) {
     if (cible[0] instanceof AudioDestinationNode && !sonde.contexte) {
@@ -45,6 +54,8 @@ async function ouvrirAvecSonde(reglages: object, partie?: object): Promise<Page>
 }
 
 const etat = (page: Page) => page.evaluate(() => (window as unknown as { sonde: Sonde }).sonde.contexte?.state ?? 'absent');
+
+const lances = (page: Page) => page.evaluate(() => (window as unknown as { sonde: Sonde }).sonde.lances);
 
 /** Amplitude maximale entendue pendant une durée. */
 async function ecouter(page: Page, duree: number): Promise<number> {
@@ -73,6 +84,40 @@ test('les deux curseurs à zéro : silence complet', async () => {
   await jouerOuReprendre(page);
   await page.keyboard.press('Space');
   expect(await ecouter(page, 2000)).toBe(0);
+});
+
+test('régler les effets au clavier ne fait entendre qu’un aperçu, quel que soit le trajet', async () => {
+  const page = await ouvrirAvecSonde({ musique: 0, effets: 0.3, animationsReduites: null });
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  await page.getByLabel('Effets').focus();
+  await page.waitForTimeout(600);
+  const sonsPour = async (crans: number) => {
+    const avant = await lances(page);
+    for (let i = 0; i < crans; i++) {
+      await page.keyboard.down('ArrowRight');
+      await page.waitForTimeout(35);
+    }
+    await page.keyboard.up('ArrowRight');
+    await page.waitForTimeout(900);
+    return (await lances(page)) - avant;
+  };
+  const unCran = await sonsPour(1);
+  expect(unCran).toBeGreaterThan(0);
+  expect(await sonsPour(12)).toBe(unCran);
+});
+
+test('au doigt aussi, le premier appui réveille le son', async () => {
+  const donnees = { 'pilastre.regles-vues': true, 'pilastre.reglages': { musique: 1, effets: 1, animationsReduites: null } };
+  jeu = await ouvrir({ donnees, tactile: true });
+  const { x, y, width, height } = (await jeu.page.locator('.menu .principal').boundingBox())!;
+  await jeu.contexte.addInitScript(poserUneSonde);
+  /* Interroger la page compterait comme un geste du joueur : on touche l'écran sans rien lui demander avant. */
+  const neuve = await jeu.contexte.newPage();
+  await neuve.goto(ADRESSE);
+  await neuve.waitForTimeout(700);
+  await neuve.touchscreen.tap(x + width / 2, y + height / 2);
+  await neuve.waitForTimeout(700);
+  expect(await etat(neuve)).toBe('running');
 });
 
 test('la fenêtre cachée se tait, puis le son revient avec elle', async () => {

@@ -32,6 +32,9 @@ type Utilisation =
 const INTERVALLE_DE_SAUVEGARDE = 1;
 const MEMOIRE_DU_CLIC = 0.3;
 
+/** Temps, en millisecondes, sans toucher au curseur des effets avant d'en faire entendre un aperçu. */
+const DELAI_D_APERCU = 150;
+
 /** Un second appui aussi proche du premier, en millisecondes et en pixels, n'est que la fin d'un double-clic. */
 const DOUBLE_CLIC = { delai: 500, distance: 24 };
 
@@ -94,6 +97,7 @@ export class Application {
   #pointeur: { x: number; y: number } | null = null;
   #instant = 0;
   #dispossede = false;
+  #apercu: ReturnType<typeof setTimeout> | undefined;
 
   constructor(canvas: HTMLCanvasElement, racine: HTMLElement) {
     this.#canvas = canvas;
@@ -145,6 +149,12 @@ export class Application {
     return this.#ecran === 'partie' && this.#dialogues.length === 0 && this.#partie !== null && !this.#partie.finie;
   }
 
+  /** Vrai quand un objet arrête le temps du jeu. Pendant une visée, on laisse d'abord la boîte se calmer. */
+  #figee(partie: Partie): boolean {
+    if (!this.#utilisation) return false;
+    return this.#utilisation.phase === 'lancer' || !partie.agitee;
+  }
+
   /* ---------- Boucle ---------- */
 
   readonly #battre = (instant: number): void => {
@@ -171,14 +181,14 @@ export class Application {
     const partie = this.#partie;
     if (!partie) return;
     if (this.#joue) {
-      if (this.#utilisation) this.#avancerLUtilisation(dt, partie);
+      if (this.#figee(partie)) this.#avancerLUtilisation(dt, partie);
       else this.#avancerLaPartie(dt, partie);
     }
     const dtHorsPause = this.#dialogues.length > 0 ? 0 : dt;
     this.#jeu.avancer(dtHorsPause);
     this.#fin.avancer(dt);
     this.#placerLaPartie();
-    this.#scenePartie.avancer(dtHorsPause, this.#utilisation ? 0 : dtHorsPause);
+    this.#scenePartie.avancer(dtHorsPause, this.#figee(partie) ? 0 : dtHorsPause);
     if (this.#avantFin !== null) {
       this.#avantFin -= dt;
       if (this.#avantFin <= 0) this.#montrerLaFin(partie);
@@ -194,6 +204,8 @@ export class Application {
     partie.avancer(dt);
     this.#traiter(partie);
     if (partie.finie) return;
+    const { cible } = this.#scenePartie;
+    if (cible !== null && !partie.astres.some(({ id }) => id === cible)) this.#scenePartie.cible = cibleInitiale(partie.astres);
     this.#avantSauvegarde -= dt;
     if (this.#avantSauvegarde <= 0) this.#enregistrer();
   }
@@ -329,6 +341,7 @@ export class Application {
   }
 
   #terminer(partie: Partie): void {
+    this.#quitterLaVisee();
     const rang = this.#inscrire(partie);
     this.#avantFin = this.#scenePartie.endormir();
     this.#rang = rang;
@@ -449,6 +462,7 @@ export class Application {
       return;
     }
     this.#utilisation = { objet, phase: 'visee' };
+    this.#touches.clear();
     this.#scenePartie.visee = objet;
     const survole = this.#pointeur && this.#scenePartie.astreSous(this.#pointeur.x, this.#pointeur.y);
     this.#scenePartie.cible = survole ?? cibleInitiale(partie.astres);
@@ -580,13 +594,19 @@ export class Application {
           this.#appliquerLesReglages();
           if (!fini) return;
           this.#stockage.ecrireReglages(this.#reglages);
-          if (changement.effets !== undefined) this.#son.jouer({ type: 'fusion', niveau: 4, chaine: 1 });
+          if (changement.effets !== undefined) this.#faireEntendreLeVolume();
         },
         effacer: () => this.#demanderLEffacement(),
       }),
       actions: [{ texte: 'Fermer', genre: 'principal' }],
       quitter: () => undefined,
     });
+  }
+
+  /** Un seul aperçu, une fois le curseur posé : au clavier, chaque cran passe pour un réglage terminé. */
+  #faireEntendreLeVolume(): void {
+    clearTimeout(this.#apercu);
+    this.#apercu = setTimeout(() => this.#son.jouer({ type: 'fusion', niveau: 4, chaine: 1 }), DELAI_D_APERCU);
   }
 
   #demanderLEffacement(): void {
@@ -666,7 +686,8 @@ export class Application {
     });
     window.addEventListener('blur', () => this.#touches.clear());
 
-    for (const geste of ['pointerdown', 'keydown'] as const) {
+    /* Au doigt, le navigateur n'autorise le son qu'au moment où l'on relâche. */
+    for (const geste of ['pointerdown', 'pointerup', 'keydown'] as const) {
       window.addEventListener(geste, () => this.#son.reveiller(), { capture: true });
     }
     document.addEventListener('click', (e) => {

@@ -21,6 +21,8 @@ interface Options {
   donnees?: Record<string, unknown>;
   /** Fait défiler le temps du jeu environ vingt fois plus vite, sans rien changer à son code. */
   accelere?: boolean;
+  /** Écran tactile. */
+  tactile?: boolean;
 }
 
 export interface Jeu {
@@ -39,11 +41,11 @@ afterAll(async () => {
   await (await navigateur)?.close();
 });
 
-export async function ouvrir({ largeur = 1280, hauteur = 720, profil, donnees, accelere = false }: Options = {}): Promise<Jeu> {
+export async function ouvrir({ largeur = 1280, hauteur = 720, profil, donnees, accelere = false, tactile = false }: Options = {}): Promise<Jeu> {
   const viewport = { width: largeur, height: hauteur };
   const contexte = profil
     ? await chromium.launchPersistentContext(profil, { channel: 'chrome', viewport })
-    : await (await (navigateur ??= chromium.launch({ channel: 'chrome' }))).newContext({ viewport });
+    : await (await (navigateur ??= chromium.launch({ channel: 'chrome' }))).newContext({ viewport, hasTouch: tactile });
   if (donnees) {
     await contexte.addInitScript((entrees) => {
       if (localStorage.getItem('essai.pose')) return;
