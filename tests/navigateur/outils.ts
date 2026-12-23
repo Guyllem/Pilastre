@@ -21,6 +21,8 @@ interface Options {
   donnees?: Record<string, unknown>;
   /** Fait défiler le temps du jeu environ vingt fois plus vite, sans rien changer à son code. */
   accelere?: boolean;
+  /** Le temps du jeu n'avance que par `fairePasser`. */
+  manuelle?: boolean;
   /** Écran tactile. */
   tactile?: boolean;
 }
@@ -41,7 +43,7 @@ afterAll(async () => {
   await (await navigateur)?.close();
 });
 
-export async function ouvrir({ largeur = 1280, hauteur = 720, profil, donnees, accelere = false, tactile = false }: Options = {}): Promise<Jeu> {
+export async function ouvrir({ largeur = 1280, hauteur = 720, profil, donnees, accelere = false, manuelle = false, tactile = false }: Options = {}): Promise<Jeu> {
   const viewport = { width: largeur, height: hauteur };
   const contexte = profil
     ? await chromium.launchPersistentContext(profil, { channel: 'chrome', viewport })
@@ -54,7 +56,7 @@ export async function ouvrir({ largeur = 1280, hauteur = 720, profil, donnees, a
     }, donnees);
   }
   await contexte.addInitScript(noterLesSauvegardes);
-  if (accelere) await contexte.addInitScript(accelererLHorloge);
+  if (accelere || manuelle) await contexte.addInitScript(tenirLHorloge, accelere);
 
   const jeu: Jeu = {
     page: contexte.pages()[0] ?? (await contexte.newPage()),
@@ -89,22 +91,37 @@ function noterLesSauvegardes(): void {
   };
 }
 
-/** Donne quatre images de 100 ms par image réelle : c'est le plus long écart que le jeu accepte d'un coup. */
-function accelererLHorloge(): void {
+/**
+ * Retient les images que le jeu demande, et les joue à la demande. Accélérée, l'horloge en donne quatre
+ * de 100 ms par image réelle : c'est le plus long écart que le jeu accepte d'un coup.
+ */
+function tenirLHorloge(accelere: boolean): void {
   const image = window.requestAnimationFrame.bind(window);
   let attente: FrameRequestCallback[] = [];
   let horloge = 0;
-  window.requestAnimationFrame = (suite) => attente.push(suite);
-  const battre = () => {
-    for (let i = 0; i < 4; i++) {
-      horloge += 100;
+  const jouerDesImages = (nombre: number, pas: number) => {
+    for (let i = 0; i < nombre; i++) {
+      horloge += pas;
       const aFaire = attente;
       attente = [];
       for (const suite of aFaire) suite(horloge);
     }
+  };
+  window.requestAnimationFrame = (suite) => attente.push(suite);
+  Object.assign(window, { jouerDesImages });
+  const battre = () => {
+    jouerDesImages(4, 100);
     image(battre);
   };
-  image(battre);
+  if (accelere) image(battre);
+}
+
+/** Fait passer un temps de jeu exact, à une cadence donnée, quand l'horloge est manuelle. */
+export async function fairePasser(page: Page, secondes: number, parSeconde = 60): Promise<void> {
+  await page.evaluate(
+    ([nombre, pas]) => (window as unknown as { jouerDesImages: (n: number, pas: number) => void }).jouerDesImages(nombre, pas),
+    [Math.round(secondes * parSeconde), 1000 / parSeconde] as const,
+  );
 }
 
 export async function lireStockage<T>(page: Page, cle: string): Promise<T | null> {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { HAUTEUR } from '../../src/jeu/constantes.ts';
+import { DELAI_DEFAITE, HAUTEUR } from '../../src/jeu/constantes.ts';
 import type { Evenement } from '../../src/jeu/evenements.ts';
 import { fiche, type Niveau } from '../../src/jeu/niveaux.ts';
 import type { Partie } from '../../src/jeu/partie.ts';
@@ -108,6 +108,28 @@ describe('la scène d’une partie', () => {
     expect(ici.y).toBeCloseTo(arrivee.y, 0);
   });
 
+  test('à la défaite, l’astre en vol regagne sa place sans saut', () => {
+    const partie = partieAvec({ astres: [[6, 5, 0.6, { dehors: DELAI_DEFAITE - 0.1 }]], courant: null, suivant: 4, attente: 0.25, visee: 8 });
+    const { corps, dessiner, image, scene } = mettreEnScene(partie);
+    const place = { x: ENSUITE.x + ENSUITE.largeur / 2, y: ENSUITE.y + ENSUITE.hauteur / 2 };
+    const satellite = scene.cadre.versEcran(8, -1.9);
+    const chemin = Math.hypot(place.x - satellite.x, place.y - satellite.y);
+    const lieu = () => corps.find(({ niveau }) => niveau === 4)!;
+    dessiner();
+    let avant = lieu();
+    let plusLoin = 0;
+    for (let i = 0; i < 90; i++) {
+      image();
+      const ici = lieu();
+      expect(Math.hypot(ici.x - avant.x, ici.y - avant.y), `image ${i}`).toBeLessThan(chemin * 0.2);
+      plusLoin = Math.max(plusLoin, Math.hypot(ici.x - place.x, ici.y - place.y));
+      avant = ici;
+    }
+    expect(partie.finie).toBe(true);
+    expect(plusLoin).toBeGreaterThan(chemin * 0.4);
+    expect(Math.hypot(avant.x - place.x, avant.y - place.y)).toBeLessThan(1);
+  });
+
   test('à la fusion, anneaux et flammes suivent les deux parents jusqu’à leur disparition', () => {
     const { rayon } = fiche(9);
     const partie = partieAvec({ astres: [[9, 3, auFond(9), { vx: 2 }], [9, 3.4 + 2 * rayon, auFond(9), { vx: -2 }]] });
@@ -161,10 +183,13 @@ describe('la scène d’une partie', () => {
       expect(Math.abs(dessiner().traces.length - vide), `${evenement.type}, partie reprise`).toBeLessThan(5);
     }
     const { scene, dessiner } = mettreEnScene(partie);
-    const vide = dessiner().points('ellipse').length;
+    const vide = dessiner().traces.length;
     scene.reagir([fusionEn(5, 4)]);
+    scene.lancerMeteorite(partie.astres[0]!);
+    scene.avancer(0.05, 0);
+    expect(dessiner().traces.length).toBeGreaterThan(vide + 20);
     for (let i = 0; i < 180; i++) scene.avancer(1 / 60, 0);
-    expect(dessiner().points('ellipse')).toHaveLength(vide);
+    expect(Math.abs(dessiner().traces.length - vide), 'fusion et météorite, partie figée').toBeLessThan(5);
   });
 
   test('réduire les animations en pleine partie s’applique aux astres déjà posés et à la météorite', () => {

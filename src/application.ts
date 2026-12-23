@@ -189,7 +189,9 @@ export class Application {
     this.#jeu.avancer(dtHorsPause);
     this.#fin.avancer(dt);
     this.#placerLaPartie();
-    this.#scenePartie.avancer(dtHorsPause, this.#figee(partie) ? 0 : dtHorsPause);
+    /* Une boîte calme n'a plus rien à retenir : ce qui suivait la partie peut s'achever. */
+    const retenue = this.#figee(partie) && partie.agitee;
+    this.#scenePartie.avancer(dtHorsPause, retenue ? 0 : dtHorsPause);
     if (this.#avantFin !== null) {
       this.#avantFin -= dt;
       if (this.#avantFin <= 0) this.#montrerLaFin(partie);

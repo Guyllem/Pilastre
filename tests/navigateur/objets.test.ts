@@ -1,7 +1,7 @@
 import { test, type ExpectStatic, type TestContext } from 'vitest';
 import { HAUTEUR, LARGEUR } from '../../src/jeu/constantes.ts';
 import { fiche } from '../../src/jeu/niveaux.ts';
-import { attendrePartie, cadre, jouerOuReprendre, lirePartie, noterLesAnnonces, ouvrir, type Jeu } from './outils.ts';
+import { attendrePartie, cadre, fairePasser, jouerOuReprendre, lirePartie, noterLesAnnonces, ouvrir, type Jeu } from './outils.ts';
 import { QUATRE_ASTRES, situation } from './situations.ts';
 
 type Essai = (page: Jeu['page'], expect: ExpectStatic, annonces: () => Promise<string[]>) => Promise<void>;
@@ -149,6 +149,31 @@ test.concurrent('deux Soleils : la supernova rapporte son bonus, rend des objets
       'Tu gagnes une étoile filante',
     ]);
   }));
+
+test.concurrent('prendre un objet pendant l’effondrement d’une supernova n’en laisse rien à l’écran', async ({ expect }) => {
+  const partie = situation([[11, r, HAUTEUR - r], [11, LARGEUR - r, appui], [1, LARGEUR - 0.4, HAUTEUR - 0.38]], { visee: 0.6, courant: 1 });
+  const jeu = await ouvrir({ manuelle: true, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': partie } });
+  const { page } = jeu;
+  await jouerOuReprendre(page);
+  const eclate = (await cadre(page)).versEcran(LARGEUR / 2, (HAUTEUR - r + appui) / 2);
+  const coeur = () => page.screenshot({ clip: { x: eclate.x - 25, y: eclate.y - 25, width: 50, height: 50 } });
+  for (const cadence of [120, 144, 240]) {
+    await fairePasser(page, 0.25, cadence);
+    await page.keyboard.press('1');
+    await fairePasser(page, 6, cadence);
+    expect(await consigne(page).isVisible()).toBe(true);
+    const pendant = await coeur();
+    await page.keyboard.press('Escape');
+    await fairePasser(page, 0.5, cadence);
+    expect(pendant.equals(await coeur()), `à ${cadence} images par seconde`).toBe(true);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Accueil' }).click();
+    await page.evaluate((p) => localStorage.setItem('pilastre.partie', JSON.stringify(p)), partie);
+    await jouerOuReprendre(page);
+  }
+  expect(jeu.plaintes).toEqual([]);
+  await jeu.fermer();
+});
 
 test.concurrent('après un clic sur un objet, Espace lâche un astre au lieu de redéclencher l’objet',
   avec(situation(QUATRE_ASTRES, { objets: { meteorite: 0, etoile: 1, onde: 3 } }), async (page, expect) => {

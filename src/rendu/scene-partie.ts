@@ -68,7 +68,7 @@ export class ScenePartie {
   #tenu: VieAstre | null = null;
   #suivant: VieAstre | null = null;
   #ageDuSuivant = 1;
-  /** Éloignement du satellite pendant la visée d'un objet : 0 au premier plan, 1 hors de vue. */
+  /** Éloignement du satellite pendant la visée d'un objet et après la défaite : 0 au premier plan, 1 hors de vue. */
   #retrait = 0;
   #fantomes: Fantome[] = [];
   #temps = 0;
@@ -165,7 +165,7 @@ export class ScenePartie {
     this.#temps += dt;
     this.#secousse *= Math.exp(-dt * 7);
     this.#ageDuSuivant = Math.min(1, this.#ageDuSuivant + dt / 0.3);
-    const retrait = this.visee ? 1 : 0;
+    const retrait = this.visee || partie.finie ? 1 : 0;
     this.#retrait += (retrait - this.#retrait) * (mouvement.reduit ? 1 : 1 - Math.exp(-dt * 13));
     this.#chaleur += (partie.proximite - this.#chaleur) * (1 - Math.exp(-dt * 6));
     this.#danger = partie.danger;
@@ -233,7 +233,7 @@ export class ScenePartie {
     if (tenu?.vie !== this.#suivant) this.#dessinerLeSuivant(ctx);
 
     dansLeMonde(() => {
-      if (!partie.finie && this.#retrait < 0.97) this.#satellite.dessiner(ctx, Y_LACHER, this.#temps, 1 - this.#retrait);
+      if (this.#retrait < 0.97) this.#satellite.dessiner(ctx, Y_LACHER, this.#temps, 1 - this.#retrait);
       if (this.visee && this.cible !== null) this.#dessinerLeReticule(ctx, partie);
       this.#gouttes.dessiner(ctx);
       this.#effets.dessiner(ctx);
@@ -499,13 +499,12 @@ export class ScenePartie {
   /** Avancement (0 à 1) de l'astre suivant vers le satellite : il arrive juste à temps pour être lâché. */
   #transfert(partie: Partie): number {
     if (partie.courant !== null) return 1;
-    if (partie.finie || mouvement.reduit) return 0;
+    if (mouvement.reduit) return 0;
     return 1 - borner((partie.attente - partie.fraction * PAS) / DUREE_TRANSFERT, 0, 1);
   }
 
   /** Astre tenu par le satellite, ou déjà en route vers lui depuis l'emplacement « Ensuite ». */
   #placerLeTenu(partie: Partie, dx: number, dy: number) {
-    if (partie.finie) return null;
     const { echelle } = this.#cadre;
     const rayon = fiche(partie.courant ?? partie.suivant).rayon * echelle;
     const arrivee = { x: dx + this.#satellite.x * echelle, y: dy + Y_LACHER * echelle };
