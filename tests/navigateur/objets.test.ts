@@ -1,19 +1,20 @@
 import { test, type ExpectStatic, type TestContext } from 'vitest';
 import { HAUTEUR, LARGEUR } from '../../src/jeu/constantes.ts';
 import { fiche } from '../../src/jeu/niveaux.ts';
-import { attendrePartie, cadre, jouerOuReprendre, lirePartie, ouvrir, type Jeu } from './outils.ts';
+import { attendrePartie, cadre, jouerOuReprendre, lirePartie, noterLesAnnonces, ouvrir, type Jeu } from './outils.ts';
 import { QUATRE_ASTRES, situation } from './situations.ts';
 
-type Essai = (page: Jeu['page'], expect: ExpectStatic) => Promise<void>;
+type Essai = (page: Jeu['page'], expect: ExpectStatic, annonces: () => Promise<string[]>) => Promise<void>;
 
 /** Test qui ouvre le jeu sur une partie préparée, joue l'essai, et vérifie que la console est restée muette. */
 function avec(partie: ReturnType<typeof situation>, essai: Essai) {
   return async ({ expect }: Pick<TestContext, 'expect'>): Promise<void> => {
     const jeu = await ouvrir({ donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': partie } });
     try {
+      const annonces = await noterLesAnnonces(jeu.page);
       await jouerOuReprendre(jeu.page);
       await jeu.page.waitForTimeout(250);
-      await essai(jeu.page, expect);
+      await essai(jeu.page, expect, annonces);
       expect(jeu.plaintes).toEqual([]);
     } finally {
       await jeu.fermer();
@@ -119,13 +120,18 @@ test.concurrent('un objet épuisé et une boîte vide sont refusés avec une rai
 const r = fiche(11).rayon;
 const appui = HAUTEUR - r - Math.sqrt((2 * r) ** 2 - (LARGEUR - 2 * r) ** 2);
 
-test.concurrent('deux Soleils : la supernova rapporte son bonus et rend des objets',
-  avec(situation([[11, r, HAUTEUR - r], [11, LARGEUR - r, appui]]), async (page, expect) => {
+test.concurrent('deux Soleils : la supernova rapporte son bonus, rend des objets et tout est annoncé',
+  avec(situation([[11, r, HAUTEUR - r], [11, LARGEUR - r, appui]]), async (page, expect, annonces) => {
     const partie = await attendrePartie(page, (p) => p.score > 0);
     expect(partie.score).toBe(1000);
     expect(partie.astres).toEqual([]);
     expect(partie.bilan.supernovas).toBe(1);
     expect(partie.objets).toEqual({ meteorite: 2, etoile: 2, onde: 1 });
+    await expect.poll(annonces, { timeout: 8000 }).toEqual([
+      'Supernova !',
+      'Tu gagnes une météorite',
+      'Tu gagnes une étoile filante',
+    ]);
   }));
 
 test.concurrent('après un clic sur un objet, Espace lâche un astre au lieu de redéclencher l’objet',

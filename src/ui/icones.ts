@@ -38,7 +38,6 @@ export const ICONES = {
   pause: svg(`<path d="m12 9 8.5-.6.4 31.2-8.7.4zM27.5 8.6l8.5.4-.3 30.8-8.6-.4z" fill="currentColor"/>`),
   fermer: svg(`<path d="m9 14 5.5-5.4L24 18.5l9.7-9.8 5.4 5.5-9.7 9.7 9.8 9.7-5.5 5.5-9.7-9.8-9.7 9.7L8.9 33.5l9.7-9.6z" fill="currentColor"/>`),
   retour: svg(`<path d="M22.5 7 6 23.8l16.2 17 4.8-5.3-8.2-8.3 23-.3-.2-6.8-22.7.2 8.5-8.5z" fill="currentColor"/>`),
-  souris: svg(`<path d="M24 5c8 0 13 5 13 12.5v13C37 38.5 32 43 24 43s-13-4.5-13-12.5v-13C11 10 16 5 24 5z" fill="none" stroke="currentColor" stroke-width="3.4"/><path d="M12.5 20.5h10V7C16 7.5 12.8 11.5 12.5 17z" fill="${jaune}"/><path d="M11 21.5h26M23.5 6v15" stroke="currentColor" stroke-width="3" fill="none"/>`),
 } as const;
 
 /** Une allumette, pour compter les objets : neuve, ou place vide. */

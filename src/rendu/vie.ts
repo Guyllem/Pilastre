@@ -116,11 +116,6 @@ export class VieAstre {
     this.#endormi = true;
   }
 
-  reveiller(): void {
-    this.#endormi = false;
-    this.#ennui = 0;
-  }
-
   avancer(dt: number, perception: Perception): void {
     this.#temps += dt;
     this.#naissance = Math.min(1, this.#naissance + dt / DUREE_NAISSANCE);

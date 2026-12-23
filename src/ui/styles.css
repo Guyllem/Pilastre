@@ -366,7 +366,7 @@ kbd {
 /* ---------- Partie ---------- */
 
 .partie {
-  --boite: calc((100dvh - 16px) * 0.653);
+  --boite: calc((100dvh - 16px) * var(--proportions));
   --ecart: clamp(10px, 2vw, 36px);
   --cote: clamp(140px, calc((100vw - 24px - var(--boite)) / 2 - 2 * var(--ecart)), 264px);
   position: absolute;

@@ -8,7 +8,7 @@ import type { Partie } from '../jeu/partie.ts';
 import type { DessinAstres } from './astres/contrat.ts';
 import { Boite } from './boite.ts';
 import { Cadre, type Zone } from './cadre.ts';
-import { accelerer, borner, freiner, melanger, portion } from './courbes.ts';
+import { accelerer, freiner, melanger, portion } from './courbes.ts';
 import {
   ENCRES_DES_ASTRES,
   Effets,
@@ -41,6 +41,8 @@ interface Fantome {
 const DUREE_FANTOME = 0.11;
 const DUREE_TRANSFERT = 0.34;
 const RAYON_SUIVANT_MAX = 46;
+/** En dessous, en pixels, un astre qui apparaît ou s'éloigne ne se voit plus : on ne le dessine pas. */
+const RAYON_VISIBLE = 3;
 
 /**
  * Tout ce que l'on voit d'une partie dans le canvas : la boîte, les astres, le satellite et les effets.
@@ -61,6 +63,8 @@ export class ScenePartie {
   #suivant: VieAstre | null = null;
   #ageDuSuivant = 1;
   #transfert = 1;
+  /** Éloignement du satellite pendant la visée d'un objet : 0 au premier plan, 1 hors de vue. */
+  #retrait = 0;
   #fantomes: Fantome[] = [];
   #temps = 0;
   #secousse = 0;
@@ -103,6 +107,7 @@ export class ScenePartie {
     this.#secousse = 0;
     this.#chaleur = partie.proximite;
     this.#transfert = 1;
+    this.#retrait = 0;
     this.#ageDuSuivant = 1;
     this.visee = null;
     this.cible = null;
@@ -157,6 +162,8 @@ export class ScenePartie {
     this.#secousse *= Math.exp(-dt * 7);
     this.#transfert = Math.min(1, this.#transfert + dt / DUREE_TRANSFERT);
     this.#ageDuSuivant = Math.min(1, this.#ageDuSuivant + dt / 0.3);
+    const retrait = this.visee ? 1 : 0;
+    this.#retrait += (retrait - this.#retrait) * (this.animationsReduites ? 1 : 1 - Math.exp(-dt * 13));
     this.#chaleur += (partie.proximite - this.#chaleur) * (1 - Math.exp(-dt * 6));
     this.#danger = partie.danger;
     this.#effets.avancer(dt);
@@ -217,7 +224,7 @@ export class ScenePartie {
     this.#dessinerLeSuivant(ctx);
 
     dansLeMonde(() => {
-      if (!partie.finie) this.#satellite.dessiner(ctx, Y_LACHER, this.#temps);
+      if (!partie.finie && this.#retrait < 0.97) this.#satellite.dessiner(ctx, Y_LACHER, this.#temps, 1 - this.#retrait);
       if (this.visee && this.cible !== null) this.#dessinerLeReticule(ctx, partie);
       this.#gouttes.dessiner(ctx);
       this.#effets.dessiner(ctx);
@@ -479,9 +486,9 @@ export class ScenePartie {
 
   /** Position à l'écran de l'astre tenu, qui arrive de l'emplacement « Ensuite ». */
   #placerLeTenu(partie: Partie, dx: number, dy: number) {
-    if (!this.#tenu || partie.courant === null || partie.finie) return null;
+    if (!this.#tenu || partie.courant === null || partie.finie || this.#retrait > 0.97) return null;
     const { echelle } = this.#cadre;
-    const rayon = fiche(partie.courant).rayon * echelle;
+    const rayon = fiche(partie.courant).rayon * echelle * (1 - this.#retrait);
     const arrivee = { x: dx + this.#satellite.x * echelle, y: dy + Y_LACHER * echelle };
     const depart = this.#centreDuSuivant();
     if (this.#transfert >= 1 || !depart) return { vie: this.#tenu, ...arrivee, rayon };
@@ -504,9 +511,7 @@ export class ScenePartie {
     if (!centre || !this.#suivant || !this.#zoneSuivant) return;
     const place = Math.min(this.#zoneSuivant.largeur, this.#zoneSuivant.hauteur) / 2;
     const rayon = Math.min(fiche(this.#suivant.niveau).rayon * this.#cadre.echelle, RAYON_SUIVANT_MAX, place);
-    const r = rayon * freiner(this.#ageDuSuivant);
-    if (r < 1) return;
-    this.#dessinerUnAstre(ctx, this.#suivant, centre.x, centre.y, r, 'corps');
+    this.#dessinerUnAstre(ctx, this.#suivant, centre.x, centre.y, rayon * freiner(this.#ageDuSuivant), 'corps');
   }
 
   #dessinerUnAstre(
@@ -518,6 +523,7 @@ export class ScenePartie {
     passe: 'arriere' | 'corps',
   ): void {
     const taille = rayon * vie.echelle;
+    if (taille < RAYON_VISIBLE) return;
     const e = vie.ecrasement;
     ctx.save();
     ctx.translate(x, y);
@@ -578,17 +584,5 @@ export class ScenePartie {
         ctx.stroke();
       }
     }
-  }
-
-  /** Centre et rayon à l'écran d'un astre, pour placer une aide à côté de lui. */
-  situer(id: number): { x: number; y: number; rayon: number } | null {
-    const astre = this.#partie?.astres.find((a) => a.id === id);
-    if (!astre) return null;
-    return { ...this.#cadre.versEcran(astre.x, astre.y), rayon: astre.rayon * this.#cadre.echelle };
-  }
-
-  /** Remplit l'assombrissement de fin de partie, de 0 à 1. */
-  get assombrissement(): number {
-    return this.#sommeil === null ? 0 : borner(this.#sommeil / 1.6, 0, 1);
   }
 }

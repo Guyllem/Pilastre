@@ -1,7 +1,7 @@
 import { test, type ExpectStatic } from 'vitest';
 import { fiche } from '../../src/jeu/niveaux.ts';
 import { inscrire, PALMARES_VIDE } from '../../src/jeu/palmares.ts';
-import { bonneAbscisse, cadre, jouerOuReprendre, lacherEn, lirePalmares, lirePartie, ouvrir, type Jeu } from './outils.ts';
+import { bonneAbscisse, cadre, jouerOuReprendre, lacherEn, lirePalmares, lirePartie, noterLesAnnonces, ouvrir, type Jeu } from './outils.ts';
 import { auBordDeLaDefaite } from './situations.ts';
 
 const chiffres = (texte: string | null) => Number((texte ?? '').replace(/\D/g, ''));
@@ -66,16 +66,11 @@ test.concurrent('une partie appliquée, de la boîte vide à la défaite, bat le
   });
   const jeu = await ouvrir({ ...PETITE_FENETRE, donnees: { 'pilastre.regles-vues': true, 'pilastre.palmares': palmares } });
   const { page } = jeu;
-  await page.evaluate(() => {
-    const bandeau = document.querySelector('.bandeau')!;
-    const annonces: string[] = [];
-    new MutationObserver(() => annonces.push(bandeau.textContent!)).observe(bandeau, { childList: true });
-    Object.assign(window, { annonces });
-  });
+  const annonces = await noterLesAnnonces(page);
   await jouerOuReprendre(page);
   const score = await verifierLaFin(page, expect, await jouerJusquAuBout(page, true), 90);
   expect(score).toBeGreaterThan(400);
-  expect(await page.evaluate(() => (window as unknown as { annonces: string[] }).annonces)).toContain('Nouveau record !');
+  expect(await annonces()).toContain('Nouveau record !');
   expect(jeu.plaintes).toEqual([]);
   await jeu.fermer();
 });

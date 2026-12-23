@@ -37,10 +37,6 @@ const NOMBRE_MAX = 420;
 export class Gouttes {
   #gouttes: Goutte[] = [];
 
-  get nombre(): number {
-    return this.#gouttes.length;
-  }
-
   projeter({
     x,
     y,

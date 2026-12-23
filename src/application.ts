@@ -451,7 +451,7 @@ export class Application {
   #refuser(objet: Objet, raison: string): void {
     this.#son.jouer({ type: 'refus' });
     this.#jeu.signaler(objet, 'refuse');
-    this.#jeu.annoncer(raison);
+    this.#jeu.prevenir(raison);
   }
 
   #annulerLaVisee(): void {

@@ -47,13 +47,17 @@ export class Satellite {
     if (rayonTenu !== null) this.#rayonTenu += (rayonTenu - this.#rayonTenu) * (1 - Math.exp(-dt * 16));
   }
 
-  /** Dessine dans le repère du monde ; `y` est la hauteur du centre de l'astre tenu. */
-  dessiner(ctx: CanvasRenderingContext2D, y: number, temps: number): void {
+  /**
+   * Dessine dans le repère du monde. `y` est la hauteur du centre de l'astre tenu ; `taille` rétrécit
+   * le satellite autour de ce centre, comme s'il s'éloignait.
+   */
+  dessiner(ctx: CanvasRenderingContext2D, y: number, temps: number, taille = 1): void {
     const rayon = this.#rayonTenu;
     const flottement = Math.sin(temps * 1.7) * 0.035;
-    const yCorps = y - rayon - ECART_AU_SOMMET - this.#recul * 0.28 + flottement;
     ctx.save();
-    ctx.translate(this.x, yCorps);
+    ctx.translate(this.x, y);
+    ctx.scale(taille, taille);
+    ctx.translate(0, flottement - rayon - ECART_AU_SOMMET - this.#recul * 0.28);
     ctx.rotate(borner(this.#vitesse * 0.011, -0.24, 0.24));
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';

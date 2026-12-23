@@ -2,6 +2,7 @@ import { TOUS_LES_NIVEAUX, fiche, type Niveau } from '../../jeu/niveaux.ts';
 import { MAX_PAR_OBJET, OBJETS, palier, type Objet } from '../../jeu/objets.ts';
 import type { Partie } from '../../jeu/partie.ts';
 import type { DessinAstres } from '../../rendu/astres/contrat.ts';
+import { Cadre } from '../../rendu/cadre.ts';
 import { Vignette } from '../../rendu/vignette.ts';
 import { el } from '../dom.ts';
 import { ALLUMETTE, ICONES } from '../icones.ts';
@@ -28,6 +29,10 @@ export const TEXTES_DES_OBJETS: Record<Objet, { nom: string; article: string; ef
     consigne: '',
   },
 };
+
+/** Durée d'affichage d'une annonce, en secondes ; plus courte quand d'autres attendent leur tour. */
+const DUREE_ANNONCE = 2.6;
+const DUREE_ANNONCE_PRESSEE = 1.5;
 
 interface Actions {
   pause: () => void;
@@ -65,8 +70,9 @@ export class EcranPartie {
   readonly #commandes: HTMLElement[];
   #affiche = { score: 0, cible: 0 };
   #plusGrand: Niveau | 0 = 0;
-  #finDuBandeau = 0;
-  #temps = 0;
+  /** Annonces à montrer l'une après l'autre ; la première est à l'écran. */
+  #annonces: string[] = [];
+  #depuisLAnnonce = 0;
 
   constructor(dessin: DessinAstres, actions: Actions) {
     const liste = el('ol', { classe: 'fusions', 'aria-label': 'Ordre des fusions, du plus petit au plus grand' });
@@ -104,7 +110,7 @@ export class EcranPartie {
 
     this.element = el(
       'section',
-      { classe: 'ecran partie', 'aria-label': 'Partie en cours' },
+      { classe: 'ecran partie', 'aria-label': 'Partie en cours', style: `--proportions:${Cadre.PROPORTIONS}` },
       el('div', { classe: 'panneau-score' }, el('p', { classe: 'score' }, this.#score, this.#unite), this.#record),
       liste,
       this.zone,
@@ -120,6 +126,7 @@ export class EcranPartie {
   montrer(partie: Partie, record: number): void {
     this.#affiche = { score: partie.score, cible: partie.score };
     this.#plusGrand = 0;
+    this.#annonces = [];
     this.#bandeau.classList.remove('visible');
     this.viser(null);
     this.rafraichir(partie, record);
@@ -169,11 +176,24 @@ export class EcranPartie {
     for (const o of OBJETS) this.#objets[o].element.classList.toggle('actif', o === objet);
   }
 
-  /** Message bref au-dessus de la boîte. */
+  /** Message bref au-dessus de la boîte. S'il y en a plusieurs, chacun attend son tour. */
   annoncer(texte: string): void {
-    this.#bandeau.textContent = texte;
-    this.#bandeau.classList.add('visible');
-    this.#finDuBandeau = this.#temps + 2.6;
+    if (this.#annonces.includes(texte)) return;
+    this.#annonces.push(texte);
+    if (this.#annonces.length === 1) this.#montrerLAnnonce();
+  }
+
+  /** Message en réponse à un geste du joueur : il passe devant tout le reste. */
+  prevenir(texte: string): void {
+    this.#annonces[0] = texte;
+    this.#montrerLAnnonce();
+  }
+
+  #montrerLAnnonce(): void {
+    this.#depuisLAnnonce = 0;
+    const texte = this.#annonces[0];
+    if (texte) this.#bandeau.textContent = texte;
+    this.#bandeau.classList.toggle('visible', texte !== undefined);
   }
 
   /** Attire l'œil sur un objet : gagné, ou refusé. */
@@ -185,10 +205,10 @@ export class EcranPartie {
   }
 
   avancer(dt: number): void {
-    this.#temps += dt;
-    if (this.#finDuBandeau && this.#temps > this.#finDuBandeau) {
-      this.#finDuBandeau = 0;
-      this.#bandeau.classList.remove('visible');
+    this.#depuisLAnnonce += dt;
+    if (this.#annonces.length > 0 && this.#depuisLAnnonce > (this.#annonces.length > 1 ? DUREE_ANNONCE_PRESSEE : DUREE_ANNONCE)) {
+      this.#annonces.shift();
+      this.#montrerLAnnonce();
     }
     const { score, cible } = this.#affiche;
     if (score !== cible) {

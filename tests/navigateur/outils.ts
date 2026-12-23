@@ -51,6 +51,7 @@ export async function ouvrir({ largeur = 1280, hauteur = 720, profil, donnees, a
       for (const [cle, valeur] of Object.entries(entrees)) localStorage.setItem(cle, JSON.stringify(valeur));
     }, donnees);
   }
+  await contexte.addInitScript(noterLesSauvegardes);
   if (accelere) await contexte.addInitScript(accelererLHorloge);
 
   const jeu: Jeu = {
@@ -73,6 +74,17 @@ export function surveiller(jeu: Pick<Jeu, 'plaintes' | 'requetes'>, page: Page):
     if (['error', 'warning'].includes(message.type())) jeu.plaintes.push(message.text());
   });
   page.on('request', (requete) => jeu.requetes.push(requete.url()));
+}
+
+/** Garde chaque sauvegarde de la partie, pour ne manquer aucun état passager. */
+function noterLesSauvegardes(): void {
+  const sauvegardes: string[] = [];
+  Object.assign(window, { sauvegardes });
+  const ecrire = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (cle, valeur) {
+    if (cle === 'pilastre.partie') sauvegardes.push(valeur);
+    ecrire.call(this, cle, valeur);
+  };
 }
 
 /** Donne quatre images de 100 ms par image réelle : c'est le plus long écart que le jeu accepte d'un coup. */
@@ -102,14 +114,26 @@ export async function lirePartie(page: Page): Promise<SauvegardePartie | null> {
   return lireSauvegarde(await lireStockage(page, 'pilastre.partie'));
 }
 
-/** Attend que la partie enregistrée remplisse une condition, et la rend. */
+const dejaLues = new WeakMap<Page, number>();
+
+/**
+ * Attend une sauvegarde qui remplit une condition, et la rend. Chaque appel reprend après celle que
+ * le précédent a rendue : des attentes successives suivent donc le cours de la partie.
+ */
 export async function attendrePartie(page: Page, condition: (partie: SauvegardePartie) => boolean): Promise<SauvegardePartie> {
-  for (let essai = 0; essai < 240; essai++) {
-    const partie = await lirePartie(page);
-    if (partie && condition(partie)) return partie;
+  const limite = Date.now() + 15_000;
+  while (Date.now() < limite) {
+    let lues = dejaLues.get(page) ?? 0;
+    const toutes = await page.evaluate(() => (window as unknown as { sauvegardes: string[] }).sauvegardes);
+    if (toutes.length < lues) lues = 0;
+    for (const texte of toutes.slice(lues)) {
+      dejaLues.set(page, ++lues);
+      const partie = lireSauvegarde(JSON.parse(texte));
+      if (partie && condition(partie)) return partie;
+    }
     await page.waitForTimeout(50);
   }
-  throw new Error('La partie n’a pas atteint l’état attendu en 12 secondes');
+  throw new Error('La partie n’a pas atteint l’état attendu en 15 secondes');
 }
 
 /** Vrai quand plus rien ne bouge dans la boîte et que le satellite est prêt. */
@@ -117,6 +141,17 @@ export const auRepos = (partie: SauvegardePartie): boolean =>
   partie.courant !== null && partie.onde === 0 && partie.astres.every((a) => Math.hypot(a.vx, a.vy) < 0.03);
 
 export const lirePalmares = (page: Page): Promise<Palmares | null> => lireStockage<Palmares>(page, 'pilastre.palmares');
+
+/** Note, à partir de maintenant, chaque message du bandeau. La fonction rendue donne la liste. */
+export async function noterLesAnnonces(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const bandeau = document.querySelector('.bandeau')!;
+    const annonces: string[] = [];
+    new MutationObserver(() => annonces.push(bandeau.textContent!)).observe(bandeau, { childList: true });
+    Object.assign(window, { annonces });
+  });
+  return () => page.evaluate(() => (window as unknown as { annonces: string[] }).annonces);
+}
 
 /** Correspondance entre le monde du jeu et l'écran, pour savoir où cliquer. */
 export async function cadre(page: Page): Promise<Cadre> {
