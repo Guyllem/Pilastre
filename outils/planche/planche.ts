@@ -2,6 +2,7 @@ import { Circle, Edge, Vec2, World } from 'planck';
 import { TOUS_LES_NIVEAUX, fiche, type Niveau } from '../../src/jeu/niveaux.ts';
 import type { Expression, PoseAstre } from '../../src/rendu/astres/contrat.ts';
 import { dessin } from '../../src/rendu/astres/index.ts';
+import { densite } from '../../src/rendu/densite.ts';
 import { ENCRES } from '../../src/rendu/encres.ts';
 
 /** Planche de contrôle du dessin des astres : `?vue=planche|expressions|pile|naissance|rotation`. */
@@ -30,7 +31,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#planche')!;
 const ctx = canvas.getContext('2d')!;
 
 function toile(largeur: number, hauteur: number): void {
-  const dpr = window.devicePixelRatio;
+  const dpr = densite();
   canvas.width = largeur * dpr;
   canvas.height = hauteur * dpr;
   canvas.style.width = `${largeur}px`;

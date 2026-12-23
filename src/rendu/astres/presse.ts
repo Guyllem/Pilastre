@@ -61,20 +61,19 @@ export class Presse {
     const melange = decale && this.finesse === 2 ? SURIMPRESSIONS.find(({ donne }) => donne === encre) : undefined;
     ctx.save();
     if (decale) this.#remplir('papier', tracer);
-    if (melange) {
-      this.#separer(melange, tracer);
-      ctx.restore();
-      return;
-    }
-    ctx.translate(...this.#ecart(plaque));
     ctx.globalAlpha = opacite;
     if (lisere && this.finesse > 0) {
+      const [x, y] = this.#ecart(melange?.dessus ?? plaque);
       ctx.save();
-      ctx.translate(-this.#jeu, -this.#jeu);
+      ctx.translate(x - this.#jeu, y - this.#jeu);
       this.#remplir(lisere, tracer);
       ctx.restore();
     }
-    this.#remplir(encre, tracer);
+    if (melange) this.#separer(melange, tracer);
+    else {
+      ctx.translate(...this.#ecart(plaque));
+      this.#remplir(encre, tracer);
+    }
     ctx.restore();
   }
 

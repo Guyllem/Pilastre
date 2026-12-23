@@ -48,6 +48,8 @@ const ANNEAUX: Partial<Record<Niveau, Anneau>> = {
 /** Largeur minimale d'une bande, en épaisseurs de trait : un anneau minuscule doit rester lisible. */
 const BANDE_MIN = 1.35;
 
+const COULEURS = ['bleu', 'vermillon', 'jaune'] as const;
+
 /** Sous cette largeur, en épaisseurs de trait, une bande secondaire disparaît : elle boucherait l'anneau. */
 const BANDE_PERDUE = 0.6;
 
@@ -68,8 +70,8 @@ export function dessinerAnneau(
 }
 
 /**
- * La moitié avant, rognée au disque. Elle partage la géométrie de l'anneau entier, qu'elle prolonge
- * donc exactement.
+ * La moitié avant, rognée au corps : un disque, ou ceux de ses quatre plaques tant que les encres ne
+ * sont pas calées. Elle partage la géométrie de l'anneau entier, qu'elle prolonge donc exactement.
  */
 export function dessinerAnneauAvant(
   ctx: CanvasRenderingContext2D,
@@ -83,7 +85,11 @@ export function dessinerAnneauAvant(
   jeterOmbre(ctx, anneau, angle, trait, 1 - registre);
   ctx.save();
   ctx.beginPath();
-  ctx.arc(0, 0, 1, 0, TOUR);
+  for (const plaque of [...COULEURS, 'trait'] as const) {
+    const [x, y] = ecartPlaque(plaque, registre);
+    ctx.moveTo(x + 1, y);
+    ctx.arc(x, y, 1, 0, TOUR);
+  }
   ctx.clip();
   imprimerAnneau(ctx, anneau, angle, trait, registre, true);
   ctx.restore();
@@ -106,7 +112,7 @@ function imprimerAnneau(
     const [dx, dy] = ecartPlaque(plaque, registre);
     remplirBande(ctx, anneau, angle, dx, dy, encre, de, a, avant);
   };
-  if (registre > 0) for (const plaque of ['bleu', 'vermillon', 'jaune'] as const) poser(plaque, plaque, debut, fin);
+  if (registre > 0) for (const plaque of COULEURS) poser(plaque, plaque, debut, fin);
   poser('trait', 'nuit', debut - cerne, fin + cerne);
   const principale = Math.max(...bandes.map(({ de, a }) => a - de));
   for (const { de, a, encre } of bandes) {

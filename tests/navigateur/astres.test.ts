@@ -1,10 +1,15 @@
-import { chromium, type Browser } from 'playwright';
+import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createServer, type ViteDevServer } from 'vite';
-import type { DessinAstres, Expression } from '../../src/rendu/astres/contrat.ts';
+import type * as Banc from './banc-astres.ts';
+
+declare const banc: typeof Banc;
+
+const [TERRE, URANUS, SATURNE, SOLEIL] = [6, 8, 9, 11] as const;
 
 let serveur: ViteDevServer;
 let navigateur: Browser;
+let page: Page;
 
 beforeAll(async () => {
   serveur = await createServer({
@@ -15,52 +20,65 @@ beforeAll(async () => {
   });
   await serveur.listen();
   navigateur = await chromium.launch({ channel: 'chrome' });
+  page = await navigateur.newPage();
+  const body = '<!doctype html><script type="module">import * as banc from "/tests/navigateur/banc-astres.ts"; window.banc = banc;</script>';
+  await page.route('**/planche-vide', (route) => route.fulfill({ contentType: 'text/html', body }));
+  await page.goto(`${serveur.resolvedUrls!.local[0]}planche-vide`);
+  await page.waitForFunction(() => 'banc' in window);
 });
 afterAll(async () => {
   await navigateur.close();
   await serveur.close();
 });
 
-/** Dessine tous les astres dans tous les états et rend ce qui a échoué ou laissé une trace. */
-function toutDessiner(): { erreurs: string[]; vides: string[]; essais: number } {
-  const { dessin } = window as unknown as { dessin: DessinAstres };
-  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-  ctx.canvas.width = ctx.canvas.height = 120;
-  const expressions: Expression[] = ['calme', 'joie', 'surprise', 'choc', 'curiosite', 'inquietude', 'panique', 'sommeil'];
-  const erreurs = new Set<string>();
-  const vides = new Set<string>();
-  let essais = 0;
-  for (let niveau = 1 as Parameters<DessinAstres['visagePour']>[0]; niveau <= 11; niveau++) {
-    for (const expression of expressions) {
-      for (const rayon of [0.05, 0.5, 1, 2, 3, 5, 9, 16, 30, 90, 260]) {
-        for (const registre of [0, 0.4, 1]) {
-          const pose = { angle: rayon, regardX: 0.7, regardY: -0.5, visage: dessin.visagePour(niveau, expression), temps: 2.3, registre };
-          ctx.reset();
-          ctx.globalAlpha = 0.5;
-          essais++;
-          try {
-            dessin.dessinerArriere(ctx, niveau, 60, 60, rayon, pose);
-            dessin.dessinerCorps(ctx, niveau, 60, 60, rayon, pose);
-          } catch (erreur) {
-            erreurs.add(`niveau ${niveau}, rayon ${rayon} : ${(erreur as Error).message}`);
-          }
-          if (ctx.globalAlpha !== 0.5 || !ctx.getTransform().isIdentity) erreurs.add(`niveau ${niveau} : contexte non rendu`);
-          if (rayon >= 3 && ctx.getImageData(60, 60, 1, 1).data[3] === 0) vides.add(`niveau ${niveau}, rayon ${rayon}`);
-        }
-      }
-    }
-  }
-  return { erreurs: [...erreurs], vides: [...vides], essais };
-}
-
 test('chaque astre se dessine à toute taille et dans toute expression, sans erreur ni trace dans le contexte', async () => {
-  const page = await navigateur.newPage();
-  const body = '<!doctype html><script type="module">import { dessin } from "/src/rendu/astres/index.ts"; window.dessin = dessin;</script>';
-  await page.route('**/planche-vide', (route) => route.fulfill({ contentType: 'text/html', body }));
-  await page.goto(`${serveur.resolvedUrls!.local[0]}planche-vide`);
-  await page.waitForFunction(() => 'dessin' in window);
-  const { erreurs, vides, essais } = await page.evaluate(toutDessiner);
+  const { erreurs, vides, essais } = await page.evaluate(() => banc.toutDessiner());
   expect(erreurs).toEqual([]);
   expect(vides).toEqual([]);
   expect(essais).toBe(11 * 8 * 11 * 3);
+});
+
+test('chaque astre a huit visages bien distincts', async () => {
+  for (const ecart of await page.evaluate(() => banc.ecartsEntreExpressions())) expect(ecart).toBeGreaterThan(10);
+});
+
+/** Le Soleil se reconnaît à sa couronne, et le petit Uranus à son cerceau : leur surface peut rester unie. */
+test('chaque surface porte ses détails, même en petit', async () => {
+  for (const rayon of [12, 25, 70]) {
+    const parts = await page.evaluate((r) => banc.partsDeDetails(r), rayon);
+    parts.forEach((part, i) => {
+      const unie = i + 1 === SOLEIL || (i + 1 === URANUS && rayon < 17);
+      if (!unie) expect(part, `niveau ${i + 1}, rayon ${rayon}`).toBeGreaterThan(0.05);
+    });
+  }
+});
+
+test('seuls les anneaux et les flammes débordent du disque', async () => {
+  const debords = await page.evaluate(() => banc.debords());
+  debords.forEach((debord, i) => {
+    if ([URANUS, SATURNE, SOLEIL].includes(i + 1 as never)) expect(debord, `niveau ${i + 1}`).toBeGreaterThan(0.1);
+    else expect(debord, `niveau ${i + 1}`).toBe(0);
+  });
+});
+
+test('des yeux qui se ferment peu à peu ne sautent jamais d’une forme à l’autre', async () => {
+  for (const { niveau, ouverture, saut } of await page.evaluate(() => banc.sautsDePaupieres())) {
+    expect(saut, `niveau ${niveau}, ouverture ${ouverture.toFixed(2)}`).toBeLessThan(4);
+  }
+});
+
+test('la naissance de la Terre s’achève sans qu’un liseré surgisse d’un coup', async () => {
+  const compter = (registre: number) => page.evaluate(([niveau, r]) => banc.pixelsDEncre(niveau, 'jaune', r), [TERRE, registre] as const);
+  const calee = await compter(0);
+  expect(calee).toBeGreaterThan(20);
+  expect(await compter(0.002)).toBeGreaterThan(calee * 0.6);
+});
+
+test('pendant une naissance, l’avant de l’anneau reste devant le corps', async () => {
+  for (const [niveau, inclinaison] of [[URANUS, 1.3 - Math.PI], [SATURNE, -0.24]] as const) {
+    for (const registre of [0, 0.15, 0.3, 0.6, 1]) {
+      const part = await page.evaluate(([n, i, r]) => banc.avantRecouvert(n, i, r), [niveau, inclinaison, registre] as const);
+      expect(part, `niveau ${niveau}, registre ${registre}`).toBeLessThan(0.01);
+    }
+  }
 });

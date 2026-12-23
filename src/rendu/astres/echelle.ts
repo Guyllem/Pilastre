@@ -1,3 +1,5 @@
+import { densite } from '../densite.ts';
+
 /** Taille d'un astre : en pixels de la page pour le style, en pixels d'écran pour la netteté. */
 export interface Tailles {
   readonly page: number;
@@ -11,7 +13,7 @@ export type Finesse = 0 | 1 | 2;
 export function mesurer(ctx: CanvasRenderingContext2D, rayon: number): Tailles {
   const { a, b, c, d } = ctx.getTransform();
   const ecran = rayon * Math.sqrt(Math.abs(a * d - b * c));
-  return { page: ecran / (window.devicePixelRatio || 1), ecran };
+  return { page: ecran / densite(), ecran };
 }
 
 /** Finesse adaptée à un rayon en pixels de la page. */

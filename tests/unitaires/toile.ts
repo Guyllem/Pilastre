@@ -111,19 +111,21 @@ export interface AstreDessine {
 }
 
 /** Dessin d'astres factice : il note qui est posé où, sans rien peindre. */
-export function dessinNote(): { dessin: DessinAstres; corps: AstreDessine[] } {
+export function dessinNote(): { dessin: DessinAstres; arrieres: AstreDessine[]; corps: AstreDessine[] } {
+  const arrieres: AstreDessine[] = [];
   const corps: AstreDessine[] = [];
+  const noterDans = (liste: AstreDessine[]): DessinAstres['dessinerCorps'] => (ctx, niveau, _x, _y, rayon, pose) => {
+    const { e, f } = ctx.getTransform();
+    liste.push({ niveau, x: e, y: f, rayon, pose });
+  };
   const dessin: DessinAstres = {
     visagePour: (_, expression) => ({
       ...VISAGE_NEUTRE,
       ouverture: expression === 'sommeil' ? 0 : 1,
       rire: expression === 'sommeil' ? -1 : 0,
     }),
-    dessinerArriere: () => undefined,
-    dessinerCorps: (ctx, niveau, _x, _y, rayon, pose) => {
-      const { e, f } = ctx.getTransform();
-      corps.push({ niveau, x: e, y: f, rayon, pose });
-    },
+    dessinerArriere: noterDans(arrieres),
+    dessinerCorps: noterDans(corps),
   };
-  return { dessin, corps };
+  return { dessin, arrieres, corps };
 }

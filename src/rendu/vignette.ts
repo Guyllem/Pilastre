@@ -1,5 +1,6 @@
 import type { Niveau } from '../jeu/niveaux.ts';
 import type { DessinAstres, Expression } from './astres/contrat.ts';
+import { densite } from './densite.ts';
 import { VieAstre } from './vie.ts';
 
 /** Le canvas déborde de la boîte pour laisser voir anneaux et flammes. */
@@ -66,7 +67,7 @@ export class Vignette {
 
   #dessiner(): void {
     if (this.#taille < 2) return;
-    const dpr = Math.min(2, window.devicePixelRatio);
+    const dpr = densite();
     const pixels = 2 * Math.ceil((this.#taille * DEBORD * dpr) / 2);
     const cote = pixels / dpr;
     if (this.#canvas.width !== pixels) {

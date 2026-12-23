@@ -23,12 +23,12 @@ afterEach(() => {
 });
 
 function mettreEnScene(partie: Partie) {
-  const { dessin, corps } = dessinNote();
+  const { dessin, arrieres, corps } = dessinNote();
   const scene = new ScenePartie(dessin);
   scene.placer(ZONE, ENSUITE);
   scene.montrer(partie);
   const dessiner = () => {
-    corps.length = 0;
+    corps.length = arrieres.length = 0;
     const toile = new FauxContexte();
     scene.dessiner(toile.ctx);
     return toile;
@@ -40,7 +40,7 @@ function mettreEnScene(partie: Partie) {
     scene.avancer(dt);
     return dessiner();
   };
-  return { scene, corps, dessiner, image };
+  return { scene, arrieres, corps, dessiner, image };
 }
 
 const fusionEn = (x: number, y: number): Evenement =>
@@ -106,6 +106,21 @@ describe('la scène d’une partie', () => {
     }
     expect(ici.x).toBeCloseTo(arrivee.x, 0);
     expect(ici.y).toBeCloseTo(arrivee.y, 0);
+  });
+
+  test('à la fusion, anneaux et flammes suivent les deux parents jusqu’à leur disparition', () => {
+    const { rayon } = fiche(9);
+    const partie = partieAvec({ astres: [[9, 3, auFond(9), { vx: 2 }], [9, 3.4 + 2 * rayon, auFond(9), { vx: -2 }]] });
+    const { arrieres, corps, image } = mettreEnScene(partie);
+    const lieux = (astres: typeof corps) => astres.filter(({ niveau }) => niveau === 9).map(({ x, y, rayon: r }) => [x, y, r]);
+    let imagesDeFusion = 0;
+    for (let i = 0; i < 40; i++) {
+      image();
+      expect(lieux(arrieres)).toEqual(lieux(corps));
+      if (corps.some(({ niveau }) => niveau === 10) && lieux(corps).length === 2) imagesDeFusion++;
+    }
+    expect(imagesDeFusion).toBeGreaterThan(3);
+    expect(lieux(corps)).toEqual([]);
   });
 
   test('un astre qui roule tourne aussi régulièrement qu’il avance, même à 144 images par seconde', () => {

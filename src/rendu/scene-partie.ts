@@ -214,20 +214,22 @@ export class ScenePartie {
       const vie = this.#vies.get(astre.id);
       if (!vie) return [];
       const { x, y } = astre.apparence(fraction);
-      return [{ astre, vie, x: dx + x * echelle, y: dy + y * echelle, rayon: astre.rayon * echelle }];
+      return [{ vie, x: dx + x * echelle, y: dy + y * echelle, rayon: astre.rayon * echelle }];
+    });
+    const fantomes = this.#fantomes.map((fantome) => {
+      const t = accelerer(fantome.age / DUREE_FANTOME);
+      return {
+        vie: fantome.vie,
+        x: dx + melanger(fantome.x, fantome.versX, t) * echelle,
+        y: dy + melanger(fantome.y, fantome.versY, t) * echelle,
+        rayon: fantome.rayon * echelle * (1 - t * 0.45),
+      };
     });
     const tenu = this.#placerLeTenu(partie, dx, dy);
-
-    for (const v of visibles) this.#dessinerUnAstre(ctx, v.vie, v.x, v.y, v.rayon, 'arriere');
-    if (tenu) this.#dessinerUnAstre(ctx, tenu.vie, tenu.x, tenu.y, tenu.rayon, 'arriere');
-    for (const fantome of this.#fantomes) {
-      const t = accelerer(fantome.age / DUREE_FANTOME);
-      const x = dx + melanger(fantome.x, fantome.versX, t) * echelle;
-      const y = dy + melanger(fantome.y, fantome.versY, t) * echelle;
-      this.#dessinerUnAstre(ctx, fantome.vie, x, y, fantome.rayon * echelle * (1 - t * 0.45), 'corps');
+    const poses = [...fantomes, ...visibles, ...(tenu ? [tenu] : [])];
+    for (const passe of ['arriere', 'corps'] as const) {
+      for (const { vie, x, y, rayon } of poses) this.#dessinerUnAstre(ctx, vie, x, y, rayon, passe);
     }
-    for (const v of visibles) this.#dessinerUnAstre(ctx, v.vie, v.x, v.y, v.rayon, 'corps');
-    if (tenu) this.#dessinerUnAstre(ctx, tenu.vie, tenu.x, tenu.y, tenu.rayon, 'corps');
     if (tenu?.vie !== this.#suivant) this.#dessinerLeSuivant(ctx);
 
     dansLeMonde(() => {

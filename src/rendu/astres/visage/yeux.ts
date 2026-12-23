@@ -63,15 +63,16 @@ export function dessinerOeil(trace: Trace, cote: Cote): void {
   tracerArche(ctx, amande.rx, amande.bas, -1);
   ctx.closePath();
   ctx.fill();
-  const lourde = caractere.paupiere === true && ouvert > 0.15 && ouvert < 0.7;
-  if (ouvert < 0.95) {
-    ctx.lineWidth = trait * (lourde ? 0.3 : melanger(1.15, 0.35, ouvert));
+  const lourdeur = caractere.paupiere ? borner(Math.min((ouvert - 0.05) / 0.2, (0.72 - ouvert) / 0.1), 0, 1) : 0;
+  if (ouvert < 1) {
+    const plein = melanger(melanger(1.15, 0.35, ouvert), 0.3, lourdeur);
+    ctx.lineWidth = trait * plein * borner((1 - ouvert) / 0.12, 0, 1);
     ctx.stroke();
   }
-  if (lourde) dessinerPaupiere(trace, amande);
+  if (lourdeur > 0) dessinerPaupiere(trace, amande, lourdeur);
   if (caractere.cils) dessinerCils(trace, amande);
   if (visage.tremblement > 0.05) dessinerBlanc(trace, amande);
-  else if (ouvert > 0.36) dessinerEclats(trace, cote, amande, ampleur);
+  else if (ouvert > 0.32) dessinerEclats(trace, cote, amande, ampleur * borner((ouvert - 0.32) / 0.08, 0, 1));
   ctx.restore();
 }
 
@@ -108,16 +109,16 @@ export function dessinerSourcil(trace: Trace, cote: Cote): void {
   ctx.restore();
 }
 
-/** Lourde paupière : un trait effilé qui déborde de l'œil, et le pli de la peau au-dessus. */
-function dessinerPaupiere({ ctx, trait }: Trace, { rx, haut }: Amande): void {
-  const large = rx * 1.36;
+/** Lourde paupière : un trait effilé qui déborde de l'œil, et le pli de la peau au-dessus. `part` va de 0 à 1. */
+function dessinerPaupiere({ ctx, trait }: Trace, { rx, haut }: Amande, part: number): void {
+  const large = rx * melanger(1, 1.36, part);
   ctx.beginPath();
   ctx.moveTo(-large, 0);
-  ctx.quadraticCurveTo(0, haut * 2 - trait * 1.5, large, 0);
-  ctx.quadraticCurveTo(0, haut * 2 + trait * 1.1, -large, 0);
+  ctx.quadraticCurveTo(0, haut * 2 - trait * 1.5 * part, large, 0);
+  ctx.quadraticCurveTo(0, haut * 2 + trait * 1.1 * part, -large, 0);
   ctx.closePath();
   ctx.fill();
-  ctx.lineWidth = trait * 0.6;
+  ctx.lineWidth = trait * 0.6 * part;
   ctx.beginPath();
   ctx.moveTo(-rx * 0.8, haut - 0.075);
   ctx.quadraticCurveTo(0, haut - 0.125, rx * 0.8, haut - 0.075);

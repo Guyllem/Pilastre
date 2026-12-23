@@ -8,6 +8,7 @@ import type { Reglages } from './jeu/reglages.ts';
 import { Stockage } from './jeu/stockage.ts';
 import { dessin } from './rendu/astres/index.ts';
 import { imprimerLeCiel } from './rendu/ciel.ts';
+import { densite } from './rendu/densite.ts';
 import { mouvement } from './rendu/mouvement.ts';
 import { SceneAccueil } from './rendu/scene-accueil.ts';
 import { ScenePartie, type Visee } from './rendu/scene-partie.ts';
@@ -817,10 +818,6 @@ export class Application {
   #placerLaPartie(): void {
     this.#scenePartie.placer(zoneDe(this.#jeu.zone), zoneDe(this.#jeu.placeDuSuivant));
   }
-}
-
-function densite(): number {
-  return Math.min(2, window.devicePixelRatio || 1);
 }
 
 /** Vrai au-dessus d'un bouton ou de la consigne : la souris n'y vise plus la boîte. */

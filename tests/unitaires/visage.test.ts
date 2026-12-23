@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { TOUS_LES_NIVEAUX } from '../../src/jeu/niveaux.ts';
 import type { Expression, Visage } from '../../src/rendu/astres/contrat.ts';
 import { gonflementDeLaBulle } from '../../src/rendu/astres/visage/accessoires.ts';
 import { CARACTERES } from '../../src/rendu/astres/visage/caracteres.ts';
@@ -8,7 +9,7 @@ import { ouvertureDeLOeil } from '../../src/rendu/astres/visage/yeux.ts';
 const EXPRESSIONS: readonly Expression[] = [
   'calme', 'joie', 'surprise', 'choc', 'curiosite', 'inquietude', 'panique', 'sommeil',
 ];
-const [LUNE, VENUS, MARS] = [2, 5, 4] as const;
+const [LUNE, VENUS] = [2, 5] as const;
 
 /** Visage intermédiaire, à `part` du chemin entre deux expressions. */
 function entreDeux(a: Visage, b: Visage, part: number): Visage {
@@ -52,9 +53,12 @@ describe('le clin d’œil de Vénus', () => {
     }
   });
 
-  test('les autres ferment les deux yeux ensemble', () => {
-    const sommeil = visagePour(MARS, 'sommeil');
-    expect(ouvertureDeLOeil(sommeil, CARACTERES[MARS], -1)).toBe(sommeil.ouverture);
-    expect(ouvertureDeLOeil(sommeil, CARACTERES[MARS], 1)).toBe(sommeil.ouverture);
+  test('les autres gardent les deux yeux pareils, dans la joie comme dans le sommeil', () => {
+    for (const niveau of TOUS_LES_NIVEAUX.filter((n) => n !== VENUS)) {
+      for (const expression of EXPRESSIONS) {
+        const visage = visagePour(niveau, expression);
+        for (const cote of [-1, 1] as const) expect(ouvertureDeLOeil(visage, CARACTERES[niveau], cote), `niveau ${niveau}, ${expression}`).toBe(visage.ouverture);
+      }
+    }
   });
 });
