@@ -3,6 +3,9 @@ import type { Bilan } from './sauvegarde.ts';
 
 const TAILLE_DU_TABLEAU = 10;
 
+/** Dernier instant qu'une date JavaScript sait représenter, en millisecondes. */
+const DERNIERE_DATE = 8.64e15;
+
 /** Une ligne du tableau des meilleures parties. */
 export interface Meilleure {
   score: number;
@@ -120,5 +123,5 @@ function estPositif(v: unknown): v is number {
 function estMeilleure(v: unknown): v is Meilleure {
   if (typeof v !== 'object' || v === null) return false;
   const { score, date, plusGrand } = v as Record<string, unknown>;
-  return estPositif(score) && score > 0 && estPositif(date) && estNiveau(plusGrand);
+  return estPositif(score) && score > 0 && estPositif(date) && date <= DERNIERE_DATE && estNiveau(plusGrand);
 }

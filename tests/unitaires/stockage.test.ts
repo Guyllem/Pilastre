@@ -126,6 +126,20 @@ describe('stockage plein', () => {
     expect(new Stockage(new BoiteEtroite(200_000), 'a').disponible).toBe(true);
   });
 
+  test('s’il était déjà plein, la partie et les scores enregistrés restent visibles', () => {
+    const boite = new BoiteEtroite(200_000);
+    const avant = new Stockage(boite, 'a');
+    const partie = Partie.nouvelle(3).exporter();
+    avant.prendreLaMain();
+    avant.ecrirePartie(partie);
+    avant.ecrirePalmares(inscrire(PALMARES_VIDE, resultat).palmares);
+    boite.place = 6_000;
+    const apres = new Stockage(boite, 'b');
+    expect(apres.disponible).toBe(false);
+    expect(apres.lirePartie()).toEqual(partie);
+    expect(apres.lirePalmares().meilleures).toHaveLength(1);
+  });
+
   test('s’il se remplit en cours de route, rien n’est perdu tant que la fenêtre reste ouverte', () => {
     const boite = new BoiteEtroite(200_000);
     const stockage = new Stockage(boite, 'a');

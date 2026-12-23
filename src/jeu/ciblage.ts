@@ -19,26 +19,24 @@ export function cibleInitiale(astres: readonly Place[]): number | null {
 }
 
 /**
- * Cible suivante quand on appuie sur une flèche : l'astre le plus proche dans cette direction, en
- * préférant ceux qui sont bien dans l'axe. Sans candidat, la cible ne change pas.
+ * Cible suivante quand on appuie sur une flèche : l'astre le plus proche dans le quart de plan qu'elle
+ * désigne. Les quatre quarts couvrent tout : aucun astre d'une pile n'est hors de portée. Sans
+ * candidat, la cible ne change pas.
  */
 export function cibleVoisine(astres: readonly Place[], depuis: number | null, direction: Direction): number | null {
   const ici = astres.find((a) => a.id === depuis);
   if (!ici) return cibleInitiale(astres);
   const [ux, uy] = VECTEURS[direction];
   let meilleur = ici.id;
-  let meilleureNote = Infinity;
+  let distance = Infinity;
   for (const a of astres) {
     const dx = a.x - ici.x;
     const dy = a.y - ici.y;
     const avance = dx * ux + dy * uy;
     const ecart = Math.abs(dx * uy) + Math.abs(dy * ux);
-    if (a === ici || avance <= 0.05 || ecart > avance * 2.4) continue;
-    const note = avance + ecart * 1.6;
-    if (note < meilleureNote) {
-      meilleureNote = note;
-      meilleur = a.id;
-    }
+    if (a === ici || avance <= 0 || ecart > avance || Math.hypot(dx, dy) >= distance) continue;
+    distance = Math.hypot(dx, dy);
+    meilleur = a.id;
   }
   return meilleur;
 }

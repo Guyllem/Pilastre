@@ -1,6 +1,7 @@
 import { PAS } from '../jeu/constantes.ts';
 import { Monde } from '../jeu/monde.ts';
 import { fiche, type Niveau } from '../jeu/niveaux.ts';
+import { ASTRE_NEUF } from '../jeu/sauvegarde.ts';
 import type { DessinAstres } from './astres/contrat.ts';
 import type { Zone } from './cadre.ts';
 import { VieAstre } from './vie.ts';
@@ -67,9 +68,7 @@ export class SceneAccueil {
       const { rayon } = fiche(niveau);
       y -= rayon * 1.7;
       const x = rayon + (l - 2 * rayon) * place;
-      this.#monde.ajouter({
-        id: i + 1, niveau, x, y, angle: 0, vx: 0, vy: 0, va: 0, age: 0, grace: 0, dehors: 0, chaine: 0, dort: false,
-      });
+      this.#monde.ajouter({ ...ASTRE_NEUF, id: i + 1, niveau, x, y });
     });
     if (!chute) for (let i = 0; i < 6 / PAS; i++) this.#monde.avancer(PAS);
     for (const { id, niveau, angle } of this.#monde.astres) {

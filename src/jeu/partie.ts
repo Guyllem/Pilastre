@@ -21,7 +21,7 @@ import {
 } from './niveaux.ts';
 import { objetARendre, palier, type Objet, type Reserve } from './objets.ts';
 import { inertieOnde } from './onde.ts';
-import type { AstreSauve, Bilan, SauvegardePartie } from './sauvegarde.ts';
+import { ASTRE_NEUF, type AstreSauve, type Bilan, type Effondrement, type SauvegardePartie } from './sauvegarde.ts';
 
 /** Vide toléré entre deux astres identiques : à l'écran, ils se touchent déjà. */
 const JEU_DE_CONTACT = 0.02;
@@ -64,8 +64,7 @@ export class Partie {
   #onde: number;
   #bilan: Bilan;
   #finie: boolean;
-  /** Supernovas en train de s'effondrer. Leurs points sont déjà acquis : elles n'ont pas à être sauvegardées. */
-  #effondrements: { x: number; y: number; reste: number }[] = [];
+  #effondrements: Effondrement[];
 
   private constructor(sauvegarde: SauvegardePartie) {
     this.#hasard = new Hasard(sauvegarde.hasard);
@@ -79,9 +78,10 @@ export class Partie {
     this.#palier = sauvegarde.palier;
     this.#tour = sauvegarde.tour;
     this.#onde = sauvegarde.onde;
+    this.#effondrements = sauvegarde.effondrements.map((effondrement) => ({ ...effondrement }));
     this.#bilan = { ...sauvegarde.bilan };
     this.#finie = sauvegarde.finie;
-    for (const astre of sauvegarde.astres) this.#monde.ajouter(astre);
+    this.#monde.reprendre(sauvegarde.astres);
   }
 
   static nouvelle(graine: number): Partie {
@@ -101,6 +101,7 @@ export class Partie {
       palier: 0,
       tour: 0,
       onde: 0,
+      effondrements: [],
       hasard: hasard.etat,
       bilan: { plusGrand: 1, fusions: 0, lachers: 0, supernovas: 0, objetsUtilises: 0, duree: 0 },
       finie: false,
@@ -125,6 +126,7 @@ export class Partie {
       palier: this.#palier,
       tour: this.#tour,
       onde: this.#onde,
+      effondrements: this.#effondrements.map((effondrement) => ({ ...effondrement })),
       hasard: this.#hasard.etat,
       bilan: { ...this.#bilan },
       finie: this.#finie,
@@ -318,15 +320,20 @@ export class Partie {
     const consommes = new Set<AstreEnJeu>();
     for (const [a, b] of pairesIdentiques(this.astres)) {
       if (consommes.has(a) || consommes.has(b)) continue;
-      const seTouchent = Math.hypot(b.x - a.x, b.y - a.y) <= a.rayon + b.rayon + JEU_DE_CONTACT;
-      if (!seTouchent && a.promis !== b.id && b.promis !== a.id) continue;
+      if (!seTouchent(a, b) && a.promis !== b.id && b.promis !== a.id) continue;
       if (a.age < AGE_DE_FUSION || b.age < AGE_DE_FUSION) {
-        a.promis ??= b.id;
-        b.promis ??= a.id;
+        this.#promettre(a, b);
         continue;
       }
       consommes.add(a).add(b);
       this.#unir(a, b);
+    }
+  }
+
+  /** Promet une fusion à venir. Une promesse faite à un astre disparu depuis ne compte plus. */
+  #promettre(a: AstreEnJeu, b: AstreEnJeu): void {
+    for (const [astre, autre] of [[a, b], [b, a]] as const) {
+      if (astre.promis === null || !this.#monde.trouver(astre.promis)) astre.promis = autre.id;
     }
   }
 
@@ -405,24 +412,21 @@ export class Partie {
     }
   }
 
+  /** Fait apparaître un astre. S'il naît contre un jumeau, leur fusion est promise : un voisin peut les écarter aussitôt. */
   #creer(donnees: DonneesAstre): AstreEnJeu {
     const { rayon } = fiche(donnees.niveau);
     this.#bilan.plusGrand = Math.max(this.#bilan.plusGrand, donnees.niveau) as Niveau;
-    return this.#monde.ajouter({
+    const astre = this.#monde.ajouter({
+      ...ASTRE_NEUF,
       id: this.#prochainId++,
-      angle: 0,
-      vx: 0,
-      vy: 0,
-      va: 0,
-      age: 0,
-      grace: 0,
-      dehors: 0,
-      chaine: 0,
-      dort: false,
       ...donnees,
       x: borner(donnees.x, rayon, LARGEUR - rayon),
       y: Math.min(donnees.y, HAUTEUR - rayon),
     });
+    for (const autre of this.astres) {
+      if (autre !== astre && autre.niveau === astre.niveau && seTouchent(autre, astre)) this.#promettre(autre, astre);
+    }
+    return astre;
   }
 
   #depenser(objet: Objet): boolean {
@@ -452,6 +456,10 @@ function tirer(hasard: Hasard): Niveau {
 
 function borner(valeur: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, valeur));
+}
+
+function seTouchent(a: AstreEnJeu, b: AstreEnJeu): boolean {
+  return Math.hypot(b.x - a.x, b.y - a.y) <= a.rayon + b.rayon + JEU_DE_CONTACT;
 }
 
 /** Rang de chaîne qu'un parent transmet, 0 si sa propre naissance est trop ancienne. */

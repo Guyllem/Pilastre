@@ -167,6 +167,15 @@ test.concurrent('scores : des parties jouées sans un point ne laissent pas un t
   await jeu.fermer();
 });
 
+test.concurrent('scores : des statistiques abîmées ne cachent pas les meilleures parties', async ({ expect }) => {
+  const { meilleures } = DONNEES['pilastre.palmares'];
+  const jeu = await ouvrir({ donnees: { ...DONNEES, 'pilastre.palmares': { meilleures, stats: 'abîmées' } } });
+  await jeu.page.getByRole('button', { name: 'Scores' }).click();
+  expect(await jeu.page.locator('.scores tbody tr').count()).toBe(meilleures.length);
+  expect(jeu.plaintes).toEqual([]);
+  await jeu.fermer();
+});
+
 test.concurrent('fin de partie : les trois actions restent sur une ligne, et les flèches les parcourent', async ({ expect }) => {
   const jeu = await ouvrir({ donnees: { ...DONNEES, 'pilastre.partie': auBordDeLaDefaite({ score: 12480 }) } });
   const { page } = jeu;

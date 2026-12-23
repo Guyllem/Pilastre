@@ -40,8 +40,10 @@ describe('danger et défaite', () => {
     avancerDe(partie, 5);
     expect(partie.danger).toBe(0);
     partie.lacher();
-    avancerDe(partie, 3);
-    expect(partie.danger).toBe(0);
+    for (let i = 0; i < 180; i++) {
+      avancerDe(partie, 1 / 60);
+      expect(partie.danger, `image ${i + 1} de la chute`).toBe(0);
+    }
     expect(partie.finie).toBe(false);
   });
 

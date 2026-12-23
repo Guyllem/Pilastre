@@ -101,8 +101,13 @@ describe('lirePalmares', () => {
 
   test('écarte les lignes abîmées et garde les autres', () => {
     const { palmares } = inscrire(PALMARES_VIDE, resultat(640));
-    const abime = { ...palmares, meilleures: [{ score: 'x' }, ...palmares.meilleures, { score: 5, date: 1, plusGrand: 40 }] };
-    expect(lirePalmares(abime).meilleures).toEqual(palmares.meilleures);
+    const abime = {
+      ...palmares,
+      meilleures: [{ score: 'x' }, ...palmares.meilleures, { score: 5, date: 1, plusGrand: 40 }, { score: 9, date: 9e15, plusGrand: 4 }],
+    };
+    const { meilleures } = lirePalmares(abime);
+    expect(meilleures).toEqual(palmares.meilleures);
+    for (const { date } of meilleures) expect(() => new Date(date).toISOString()).not.toThrow();
   });
 
   test('remet en ordre et limite à dix un tableau trafiqué', () => {

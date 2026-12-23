@@ -31,7 +31,7 @@ export class EcranScores {
   montrer({ meilleures, stats }: Palmares, nouvelle: number | null): void {
     for (const vignette of this.#vignettes) vignette.liberer();
     this.#vignettes = [];
-    if (stats.parties === 0) {
+    if (stats.parties === 0 && meilleures.length === 0) {
       this.#contenu.replaceChildren(
         el(
           'div',

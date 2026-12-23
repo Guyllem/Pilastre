@@ -26,7 +26,7 @@ export class AstreEnJeu {
   dehors: number;
   readonly chaine: number;
   /** Astre identique déjà touché alors que l'un des deux était trop jeune pour fusionner. */
-  promis: number | null = null;
+  promis: number | null;
   /** Position au pas précédent, pour un affichage fluide entre deux pas de simulation. */
   xAvant: number;
   yAvant: number;
@@ -41,6 +41,7 @@ export class AstreEnJeu {
     this.grace = donnees.grace;
     this.dehors = donnees.dehors;
     this.chaine = donnees.chaine;
+    this.promis = donnees.promis;
     this.xAvant = donnees.x;
     this.yAvant = donnees.y;
     this.angleAvant = donnees.angle;
@@ -98,6 +99,7 @@ export class AstreEnJeu {
       dehors: arrondir(this.dehors),
       chaine: this.chaine,
       dort: !this.corps.isAwake(),
+      promis: this.promis,
     };
   }
 }
@@ -193,6 +195,17 @@ export class Monde {
     corps.setUserData(astre);
     this.#astres.set(astre.id, astre);
     return astre;
+  }
+
+  /**
+   * Remet en place les astres d'une partie enregistrée. Le moteur réveille les corps dont il découvre le
+   * contact : on le laisse les découvrir sans avancer, puis ceux qui dormaient se rendorment.
+   */
+  reprendre(astres: readonly AstreSauve[]): void {
+    for (const astre of astres) this.ajouter(astre);
+    this.#monde.step(0, ITERATIONS_VITESSE, ITERATIONS_POSITION);
+    for (const { id, dort } of astres) if (dort) this.#astres.get(id)!.corps.setAwake(false);
+    this.#chocs = [];
   }
 
   retirer(astre: AstreEnJeu): void {

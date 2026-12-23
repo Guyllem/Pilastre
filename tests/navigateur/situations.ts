@@ -1,7 +1,7 @@
 import { HAUTEUR, LARGEUR } from '../../src/jeu/constantes.ts';
 import { fiche, type Niveau } from '../../src/jeu/niveaux.ts';
 import { Partie } from '../../src/jeu/partie.ts';
-import type { SauvegardePartie } from '../../src/jeu/sauvegarde.ts';
+import { ASTRE_NEUF, type SauvegardePartie } from '../../src/jeu/sauvegarde.ts';
 
 type Pose = readonly [niveau: Niveau, x: number, y: number];
 
@@ -12,7 +12,7 @@ export function situation(astres: readonly Pose[], reste: Partial<SauvegardePart
     ...base,
     prochainId: astres.length + 1,
     astres: astres.map(([niveau, x, y], i) => ({
-      id: i + 1, niveau, x, y, angle: 0, vx: 0, vy: 0, va: 0, age: 9, grace: 0, dehors: 0, chaine: 0, dort: false,
+      ...ASTRE_NEUF, id: i + 1, niveau, x, y, age: 9,
     })),
     bilan: { ...base.bilan, lachers: astres.length, plusGrand: 6 },
     ...reste,

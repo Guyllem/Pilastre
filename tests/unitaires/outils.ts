@@ -1,7 +1,7 @@
 import type { Evenement } from '../../src/jeu/evenements.ts';
 import type { Niveau } from '../../src/jeu/niveaux.ts';
 import { Partie } from '../../src/jeu/partie.ts';
-import type { AstreSauve, SauvegardePartie } from '../../src/jeu/sauvegarde.ts';
+import { ASTRE_NEUF, type AstreSauve, type SauvegardePartie } from '../../src/jeu/sauvegarde.ts';
 
 export type AstreDonne = readonly [niveau: Niveau, x: number, y: number, plus?: Partial<AstreSauve>];
 
@@ -15,22 +15,7 @@ export function partieAvec({ astres = [], ...reste }: Situation = {}): Partie {
   return Partie.reprendre({
     ...base,
     prochainId: astres.length + 1,
-    astres: astres.map(([niveau, x, y, plus], i) => ({
-      id: i + 1,
-      niveau,
-      x,
-      y,
-      angle: 0,
-      vx: 0,
-      vy: 0,
-      va: 0,
-      age: 10,
-      grace: 0,
-      dehors: 0,
-      chaine: 0,
-      dort: false,
-      ...plus,
-    })),
+    astres: astres.map(([niveau, x, y, plus], i) => ({ ...ASTRE_NEUF, id: i + 1, niveau, x, y, age: 10, ...plus })),
     ...reste,
   });
 }

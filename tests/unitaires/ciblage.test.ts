@@ -1,5 +1,19 @@
 import { describe, expect, test } from 'vitest';
 import { cibleInitiale, cibleVoisine } from '../../src/jeu/ciblage.ts';
+import { LARGEUR } from '../../src/jeu/constantes.ts';
+import { Partie } from '../../src/jeu/partie.ts';
+import { avancerDe } from './outils.ts';
+
+type Pile = Parameters<typeof cibleInitiale>[0];
+
+/** Astres qu'aucune suite de flèches ne permet de désigner depuis la première cible. */
+function horsDePortee(pile: Pile): number[] {
+  const atteints = new Set([cibleInitiale(pile)!]);
+  for (const id of atteints) {
+    for (const direction of ['gauche', 'droite', 'haut', 'bas'] as const) atteints.add(cibleVoisine(pile, id, direction)!);
+  }
+  return pile.map(({ id }) => id).filter((id) => !atteints.has(id));
+}
 
 const pile = [
   { id: 1, x: 2, y: 11 },
@@ -33,16 +47,26 @@ describe('choisir une cible au clavier', () => {
     expect(cibleVoisine([], null, 'bas')).toBeNull();
   });
 
-  test('tous les astres d’une pile sont atteignables', () => {
-    const atteints = new Set([5]);
-    let nouveaux = [5];
-    while (nouveaux.length) {
-      nouveaux = nouveaux.flatMap((id) =>
-        (['gauche', 'droite', 'haut', 'bas'] as const)
-          .map((d) => cibleVoisine(pile, id, d)!)
-          .filter((c) => !atteints.has(c) && atteints.add(c)),
-      );
+  test('tous les astres d’une pile sont atteignables, même quand ils ne sont pas alignés', () => {
+    const enVrac = [
+      [6.71, 11.49], [3.27, 11.62], [8.25, 10.81], [1.79, 10.57], [7.15, 8.95], [9.5, 9.7], [3.07, 9.32], [4.87, 10.31], [0.65, 8.86],
+    ].map(([x, y], id) => ({ id, x: x!, y: y! }));
+    expect(horsDePortee(pile)).toEqual([]);
+    expect(horsDePortee(enVrac)).toEqual([]);
+  });
+
+  test('de vraies parties ne produisent aucune pile où un astre serait hors de portée', () => {
+    let piles = 0;
+    for (let graine = 1; graine <= 12; graine++) {
+      const partie = Partie.nouvelle(graine);
+      for (let i = 0; i < 45 && !partie.finie; i++) {
+        partie.viser((i * 3.7 + graine) % LARGEUR);
+        partie.lacher();
+        avancerDe(partie, 0.8);
+        piles++;
+        expect(horsDePortee(partie.astres), `graine ${graine}, lâcher ${i + 1}`).toEqual([]);
+      }
     }
-    expect(atteints.size).toBe(pile.length);
+    expect(piles).toBeGreaterThan(300);
   });
 });

@@ -3,7 +3,7 @@ import { DUREE_ONDE, HAUTEUR, LARGEUR } from '../../src/jeu/constantes.ts';
 import { fiche } from '../../src/jeu/niveaux.ts';
 import { MAX_PAR_OBJET, OBJETS, palier } from '../../src/jeu/objets.ts';
 import { Partie } from '../../src/jeu/partie.ts';
-import { avancerDe, deType, partieAvec } from './outils.ts';
+import { avancerDe, deType, partieAvec, pileTropHaute } from './outils.ts';
 
 const auFond = (niveau: Parameters<typeof fiche>[0]) => HAUTEUR - fiche(niveau).rayon;
 
@@ -101,7 +101,16 @@ describe('les trois objets', () => {
     expect(deType(avancerDe(partie, 3), 'fusion')).toHaveLength(1);
   });
 
-  test('l’onde ne fait sortir personne et ne fait pas perdre pendant qu’elle secoue', () => {
+  test('l’onde suspend le compte à rebours de la défaite', () => {
+    const partie = partieAvec(pileTropHaute());
+    avancerDe(partie, 1.7);
+    expect(partie.finie).toBe(false);
+    partie.utiliserOnde();
+    avancerDe(partie, DUREE_ONDE - 0.05);
+    expect(partie.finie).toBe(false);
+  });
+
+  test('l’onde ne fait sortir personne de la boîte', () => {
     const partie = Partie.nouvelle(5);
     for (let i = 0; i < 45; i++) {
       partie.viser((i * 2.9) % LARGEUR);
@@ -112,7 +121,6 @@ describe('les trois objets', () => {
     partie.utiliserOnde();
     for (let i = 0; i < DUREE_ONDE * 60; i++) {
       partie.avancer(1 / 60);
-      expect(partie.finie).toBe(false);
       for (const a of partie.astres) {
         expect(a.x).toBeGreaterThan(a.rayon - 0.15);
         expect(a.x).toBeLessThan(LARGEUR - a.rayon + 0.15);
@@ -140,7 +148,7 @@ describe('regagner des objets', () => {
   test('les paliers sont de plus en plus espacés', () => {
     const ecarts = [0, 1, 2, 3, 4, 5].map((i) => palier(i) - (i === 0 ? 0 : palier(i - 1)));
     ecarts.reduce((avant, apres) => {
-      expect(apres).toBeGreaterThanOrEqual(avant);
+      expect(apres).toBeGreaterThan(avant);
       return apres;
     });
     expect(palier(0)).toBeGreaterThan(0);

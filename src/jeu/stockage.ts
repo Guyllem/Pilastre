@@ -43,12 +43,12 @@ export class BoiteEnMemoire implements Boite {
 export class Stockage {
   readonly #session: string;
   #boite: Boite;
-  #disponible: boolean;
+  #disponible = true;
 
   constructor(boite: Boite | null, session: string) {
     this.#session = session;
-    this.#disponible = boite !== null && accepteDEcrire(boite);
-    this.#boite = this.#disponible ? boite! : new BoiteEnMemoire();
+    this.#boite = boite ?? new BoiteEnMemoire();
+    if (!boite || !accepteDEcrire(boite)) this.#passerEnMemoire();
   }
 
   /** Faux quand rien ne survivra à la fermeture de la fenêtre. */

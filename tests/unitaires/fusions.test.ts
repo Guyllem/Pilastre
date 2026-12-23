@@ -102,6 +102,19 @@ describe('fusions', () => {
     expect(deType(avancerDe(partie, 0.06), 'fusion')).toHaveLength(1);
   });
 
+  test('un astre qui naît contre son jumeau fusionne avec lui, même si un voisin les écarte aussitôt', () => {
+    const partie = partieAvec({ astres: [[8, 2.53, 4.78], [7, 5.63, 5.52], [7, 5.7, 2.681], [1, 4.47, 4.09]] });
+    avancerDe(partie, 0.5);
+    expect(partie.astres.map((a) => a.niveau).sort((a, b) => a - b)).toEqual([1, 9]);
+  });
+
+  test('un contact vu trop tôt pour fusionner est tenu, même si les deux astres s’éloignent', () => {
+    const r = fiche(5).rayon;
+    const partie = partieAvec({ astres: [[5, 3, HAUTEUR - r, { age: 0, vx: -1 }], [5, 3 + 2 * r, HAUTEUR - r, { vx: 1 }]] });
+    avancerDe(partie, 0.3);
+    expect(partie.astres.map((a) => a.niveau)).toEqual([6]);
+  });
+
   test('une fusion contre la paroi reste dans le conteneur', () => {
     const r = fiche(9).rayon;
     const partie = partieAvec({

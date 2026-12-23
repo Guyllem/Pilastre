@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { PAS } from '../../src/jeu/constantes.ts';
 import { Monde } from '../../src/jeu/monde.ts';
+import { ASTRE_NEUF } from '../../src/jeu/sauvegarde.ts';
 
-const astre = (id: number, x: number, y: number) =>
-  ({ id, niveau: 5, x, y, angle: 0, vx: 0, vy: 0, va: 0, age: 0, grace: 0, dehors: 0, chaine: 0, dort: false }) as const;
+const astre = (id: number, x: number, y: number) => ({ ...ASTRE_NEUF, id, niveau: 5, x, y }) as const;
 
 describe('monde physique', () => {
   test('la boîte peut avoir d’autres dimensions que celle du jeu', () => {
@@ -16,15 +16,16 @@ describe('monde physique', () => {
   });
 
   test('un choc est signalé une fois, avec une force qui dépend de la vitesse', () => {
-    const forces = [0, 9].map((y) => {
+    const chocsDepuis = (y: number) => {
       const monde = new Monde();
       monde.ajouter(astre(1, 5, y));
-      const chocs = [];
-      for (let i = 0; i < 2 / PAS; i++) chocs.push(...monde.avancer(PAS));
-      return chocs[0]!.force;
-    });
-    expect(forces[0]).toBeGreaterThan(forces[1]!);
-    expect(forces[0]).toBeLessThanOrEqual(1);
+      return Array.from({ length: 2 / PAS }, () => monde.avancer(PAS)).flat();
+    };
+    const petite = chocsDepuis(9);
+    const grande = chocsDepuis(0);
+    expect(petite).toHaveLength(1);
+    expect(grande[0]!.force).toBeGreaterThan(petite[0]!.force);
+    expect(grande[0]!.force).toBeLessThanOrEqual(1);
   });
 
   test('l’affichage interpole entre deux pas sans jamais faire de tour complet', () => {
