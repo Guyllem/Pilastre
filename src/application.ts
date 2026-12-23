@@ -22,7 +22,7 @@ import { ContenuDesRegles } from './ui/ecrans/regles.ts';
 import { contenuDesReglages } from './ui/ecrans/reglages.ts';
 import { EcranScores } from './ui/ecrans/scores.ts';
 import { ignorerLesGestesDeTrop } from './ui/gestes.ts';
-import { accorder } from './ui/texte.ts';
+import { RIEN_NE_S_ENREGISTRE, accorder } from './ui/texte.ts';
 
 type NomDEcran = 'accueil' | 'partie' | 'scores';
 
@@ -101,6 +101,8 @@ export class Application {
   #pointeur: { x: number; y: number } | null = null;
   #instant = 0;
   #dispossede = false;
+  /** Vrai quand le joueur sait déjà que rien ne s'enregistre : au départ, c'est l'accueil qui le lui dit. */
+  #averti = !this.#stockage.disponible;
   #apercu: ReturnType<typeof setTimeout> | undefined;
 
   constructor(canvas: HTMLCanvasElement, racine: HTMLElement) {
@@ -405,6 +407,9 @@ export class Application {
     const partie = this.#partie;
     if (!partie || partie.finie || this.#dispossede) return;
     if (!this.#stockage.ecrirePartie(partie.exporter())) this.#cederLaMain();
+    if (this.#averti || this.#stockage.disponible) return;
+    this.#averti = true;
+    this.#jeu.annoncer('Ce navigateur n’enregistre plus');
   }
 
   #cederLaMain(): void {
@@ -571,7 +576,7 @@ export class Application {
     this.#ouvrir({
       titre: 'Pause',
       classe: 'etroit',
-      contenu: this.#stockage.disponible ? [paragraphe('Ta partie est enregistrée, tu peux fermer la fenêtre.')] : [],
+      contenu: [paragraphe(this.#stockage.disponible ? 'Ta partie est enregistrée, tu peux fermer la fenêtre.' : RIEN_NE_S_ENREGISTRE)],
       actions: [
         { texte: 'Reprendre', genre: 'principal' },
         { texte: 'Règles', reste: true, action: () => this.#ouvrirLesRegles() },

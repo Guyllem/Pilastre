@@ -98,9 +98,11 @@ test('sans stockage, la partie et les scores survivent en mémoire tant que la f
     partie.lacher();
     stockage.prendreLaMain();
     expect(stockage.ecrirePartie(partie.exporter())).toBe(true);
+    stockage.ecrirePalmares(inscrire(PALMARES_VIDE, resultat).palmares);
     expect(stockage.lirePartie()).toEqual(partie.exporter());
     stockage.effacerPartie();
     expect(stockage.lirePartie()).toBeNull();
+    expect(stockage.lirePalmares().meilleures).toHaveLength(1);
     expect(stockage.disponible).toBe(false);
   }
 });
@@ -153,6 +155,22 @@ describe('stockage plein', () => {
     expect(stockage.lirePartie()).toEqual(partie);
     expect(stockage.lireReglages().musique).toBe(0.1);
     expect(stockage.aLaMain).toBe(true);
+    stockage.ecrirePalmares(inscrire(PALMARES_VIDE, resultat).palmares);
+    expect(stockage.lirePalmares().meilleures).toHaveLength(1);
+  });
+
+  test('« Tout effacer » vide aussi le navigateur, qui accepte encore de supprimer', () => {
+    const boite = new BoiteEtroite(200_000);
+    const avant = new Stockage(boite, 'a');
+    avant.prendreLaMain();
+    avant.ecrirePartie(Partie.nouvelle(3).exporter());
+    avant.ecrirePalmares(inscrire(PALMARES_VIDE, resultat).palmares);
+    boite.place = 6_000;
+    const apres = new Stockage(boite, 'b');
+    expect(apres.disponible).toBe(false);
+    apres.toutEffacer();
+    expect(apres.lirePartie()).toBeNull();
+    expect([...boite.contenu.keys()]).toEqual([]);
   });
 });
 

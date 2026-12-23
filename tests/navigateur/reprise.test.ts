@@ -2,6 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { HAUTEUR } from '../../src/jeu/constantes.ts';
+import { fiche } from '../../src/jeu/niveaux.ts';
 import { ADRESSE, attendrePartie, auRepos, bonneAbscisse, cadre, jouerOuReprendre, lacherEn, lirePalmares, lirePartie, ouvrir, surveiller, type Jeu } from './outils.ts';
 import { QUATRE_ASTRES, situation } from './situations.ts';
 
@@ -117,14 +119,22 @@ test('une touche Entrée de trop n’abandonne pas la partie en cours', async ()
   expect(await page.locator('.accueil').isVisible()).toBe(true);
 });
 
-test('un accueil resté ouvert suit la partie jouée dans l’autre fenêtre', async () => {
-  jeu = await ouvrir({ profil, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': situation(QUATRE_ASTRES, { score: 40 }) } });
+test('un accueil resté ouvert suit ce qui se passe dans l’autre fenêtre : points gagnés, puis données effacées', async () => {
+  const deuxPlutons = situation([[1, 4.9, HAUTEUR - fiche(1).rayon], [1, 4.9 + 2 * fiche(1).rayon - 0.01, HAUTEUR - fiche(1).rayon]], { score: 40 });
+  jeu = await ouvrir({ profil, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': deuxPlutons } });
   const accueil = jeu.page;
-  expect(await accueil.locator('.menu .principal').innerText()).toMatch(/40\s+points/);
+  const principal = () => accueil.locator('.menu .principal').innerText();
+  expect(await principal()).toMatch(/40\s+points/);
   const seconde = await jeu.contexte.newPage();
+  surveiller(jeu, seconde);
   await seconde.goto(ADRESSE);
+  await jouerOuReprendre(seconde);
+  await expect.poll(principal).toMatch(/41\s+points/);
+
+  await seconde.keyboard.press('Escape');
   await seconde.getByRole('button', { name: 'Réglages' }).click();
   await seconde.getByRole('button', { name: 'Tout effacer' }).click();
   await seconde.getByRole('dialog', { name: 'Effacer toutes les données ?' }).getByRole('button', { name: 'Tout effacer' }).click();
-  await expect.poll(() => accueil.locator('.menu .principal').innerText()).toBe('Jouer');
+  await expect.poll(principal).toBe('Jouer');
+  expect(jeu.plaintes).toEqual([]);
 });

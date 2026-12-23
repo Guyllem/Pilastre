@@ -42,11 +42,13 @@ export class BoiteEnMemoire implements Boite {
  */
 export class Stockage {
   readonly #session: string;
+  readonly #navigateur: Boite | null;
   #boite: Boite;
   #disponible = true;
 
   constructor(boite: Boite | null, session: string) {
     this.#session = session;
+    this.#navigateur = boite;
     this.#boite = boite ?? new BoiteEnMemoire();
     if (!boite || !accepteDEcrire(boite)) this.#passerEnMemoire();
   }
@@ -77,7 +79,7 @@ export class Stockage {
   }
 
   effacerPartie(): void {
-    if (this.aLaMain) this.#oublier(CLES.partie);
+    if (this.aLaMain) oublier(this.#boite, CLES.partie);
   }
 
   lirePalmares(): Palmares {
@@ -104,8 +106,12 @@ export class Stockage {
     this.#ecrire(CLES.regles, true);
   }
 
+  /** Un navigateur plein accepte encore d'effacer : ce qu'il garde disparaît aussi quand le jeu tient en mémoire. */
   toutEffacer(): void {
-    for (const cle of Object.values(CLES)) this.#oublier(cle);
+    for (const cle of Object.values(CLES)) {
+      oublier(this.#boite, cle);
+      if (this.#navigateur) oublier(this.#navigateur, cle);
+    }
   }
 
   #lire(cle: string): unknown {
@@ -136,13 +142,13 @@ export class Stockage {
     this.#boite = copie;
     this.#disponible = false;
   }
+}
 
-  #oublier(cle: string): void {
-    try {
-      this.#boite.removeItem(cle);
-    } catch {
-      /* Rien à oublier si le navigateur refuse le stockage. */
-    }
+function oublier(boite: Boite, cle: string): void {
+  try {
+    boite.removeItem(cle);
+  } catch {
+    /* Rien à oublier si le navigateur refuse le stockage. */
   }
 }
 

@@ -4,7 +4,7 @@ import { Vignette } from '../../rendu/vignette.ts';
 import { el } from '../dom.ts';
 import { POINT_DU_I, logoSvg } from '../logo.ts';
 import { naviguerAuxFleches } from '../menu.ts';
-import { accorder } from '../texte.ts';
+import { RIEN_NE_S_ENREGISTRE, accorder } from '../texte.ts';
 
 interface Actions {
   reprendre: () => void;
@@ -25,7 +25,7 @@ export class EcranAccueil {
   readonly #alerte = el('p', {
     classe: 'accueil-alerte',
     hidden: true,
-    texte: 'Ce navigateur refuse d’enregistrer des données : la partie et les scores seront perdus à la fermeture.',
+    texte: RIEN_NE_S_ENREGISTRE,
   });
   readonly #nomDAstre = el('p', { classe: 'nom-astre', 'aria-hidden': 'true' });
   readonly #pluton: Vignette;

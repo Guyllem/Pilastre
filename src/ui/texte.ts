@@ -10,6 +10,9 @@ export const nombre = (valeur: number): string => NOMBRES.format(Math.round(vale
 export const accorder = (valeur: number, mot: string, pluriel = `${mot}s`): string =>
   `${nombre(valeur)}\u00a0${Math.abs(valeur) >= 2 ? pluriel : mot}`;
 
+/** Ce que le joueur doit savoir quand le jeu ne tient plus qu'en mémoire. */
+export const RIEN_NE_S_ENREGISTRE = 'Ce navigateur refuse d’enregistrer des données : la partie et les scores seront perdus à la fermeture.';
+
 /** Durée lisible : « 42 s », « 12 min », « 3 h 05 ». */
 export function duree(secondes: number): string {
   if (secondes < 59.5) return `${Math.round(secondes)}\u00a0s`;

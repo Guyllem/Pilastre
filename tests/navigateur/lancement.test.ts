@@ -1,5 +1,9 @@
+import type { Page } from 'playwright';
 import { afterEach, expect, test } from 'vitest';
-import { jouerOuReprendre, lirePartie, ouvrir, type Jeu } from './outils.ts';
+import { inscrire } from '../../src/jeu/palmares.ts';
+import { PALMARES_VIDE } from '../unitaires/outils.ts';
+import { jouerOuReprendre, lirePartie, lireStockage, noterLesAnnonces, ouvrir, type Jeu } from './outils.ts';
+import { QUATRE_ASTRES, situation } from './situations.ts';
 
 let jeu: Jeu;
 afterEach(() => jeu.fermer());
@@ -91,5 +95,52 @@ test('sans stockage autorisé, le jeu prévient et garde la partie tant que la f
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Accueil' }).click();
   expect(await page.locator('.menu .principal').innerText()).toMatch(/Reprendre la partie/);
+  expect(jeu.plaintes).toEqual([]);
+});
+
+/** Ne laisse plus un caractère de libre dans le stockage, que toutes les pages ouvertes depuis le disque se partagent. */
+const remplirLeStockage = (page: Page) =>
+  page.evaluate(() => {
+    for (let taille = 2 ** 22; taille >= 1; taille /= 2) {
+      try {
+        for (let i = 0; ; i++) localStorage.setItem(`autre-page.${taille}.${i}`, 'x'.repeat(taille));
+      } catch {
+        continue;
+      }
+    }
+  });
+
+test('si le stockage se remplit en pleine partie, le jeu prévient aussitôt, et la pause ne promet plus rien', async () => {
+  jeu = await ouvrir({ donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': situation(QUATRE_ASTRES, { score: 40 }) } });
+  const { page } = jeu;
+  await jouerOuReprendre(page);
+  await page.waitForTimeout(400);
+  const annonces = await noterLesAnnonces(page);
+  await remplirLeStockage(page);
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(700);
+  }
+  expect((await annonces()).filter((texte) => texte.includes('n’enregistre plus'))).toHaveLength(1);
+  await page.keyboard.press('Escape');
+  const pause = await page.getByRole('dialog', { name: 'Pause' }).innerText();
+  expect(pause).toContain('perdus à la fermeture');
+  expect(pause).not.toContain('tu peux fermer');
+  expect(jeu.plaintes).toEqual([]);
+});
+
+test('« Tout effacer » efface vraiment, même quand le navigateur n’accepte plus rien', async () => {
+  const { palmares } = inscrire(PALMARES_VIDE, { ...situation(QUATRE_ASTRES).bilan, score: 777, date: 1_790_000_000_000 });
+  jeu = await ouvrir({ donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': situation(QUATRE_ASTRES, { score: 40 }), 'pilastre.palmares': palmares } });
+  const { page } = jeu;
+  await remplirLeStockage(page);
+  await page.reload();
+  expect(await page.locator('.accueil-alerte').isVisible()).toBe(true);
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  await page.getByRole('button', { name: 'Tout effacer' }).click();
+  await page.getByRole('dialog', { name: 'Effacer toutes les données ?' }).getByRole('button', { name: 'Tout effacer' }).click();
+  await page.reload();
+  expect(await page.locator('.menu .principal').innerText()).toBe('Jouer');
+  for (const cle of ['partie', 'palmares']) expect(await lireStockage(page, `pilastre.${cle}`), cle).toBeNull();
   expect(jeu.plaintes).toEqual([]);
 });
