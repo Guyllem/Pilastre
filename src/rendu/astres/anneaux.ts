@@ -23,11 +23,14 @@ interface Anneau {
 }
 
 const ANNEAUX: Partial<Record<Niveau, Anneau>> = {
-  /** Uranus : un cerceau fin, presque debout. */
+  /** Uranus : un double cerceau fin, presque debout. */
   8: {
     inclinaison: BASCULE,
     aplatissement: 0.52,
-    bandes: [{ de: 1.37, a: 1.465, encre: 'papier' }],
+    bandes: [
+      { de: 1.3, a: 1.33, encre: 'ciel' },
+      { de: 1.385, a: 1.47, encre: 'papier' },
+    ],
     ombre: { encre: 'bleu', opacite: 0.5 },
   },
   /** Saturne : une collerette, portée sous le menton. */
@@ -44,6 +47,9 @@ const ANNEAUX: Partial<Record<Niveau, Anneau>> = {
 
 /** Largeur minimale d'une bande, en épaisseurs de trait : un anneau minuscule doit rester lisible. */
 const BANDE_MIN = 1.35;
+
+/** Sous cette largeur, en épaisseurs de trait, une bande secondaire disparaît : elle boucherait l'anneau. */
+const BANDE_PERDUE = 0.6;
 
 export function aUnAnneau(niveau: Niveau): boolean {
   return ANNEAUX[niveau] !== undefined;
@@ -102,7 +108,9 @@ function imprimerAnneau(
   };
   if (registre > 0) for (const plaque of ['bleu', 'vermillon', 'jaune'] as const) poser(plaque, plaque, debut, fin);
   poser('trait', 'nuit', debut - cerne, fin + cerne);
+  const principale = Math.max(...bandes.map(({ de, a }) => a - de));
   for (const { de, a, encre } of bandes) {
+    if (a - de < principale && a - de < trait * BANDE_PERDUE) continue;
     const manque = Math.max(0, trait * BANDE_MIN - (a - de)) / 2;
     poser('trait', encre, de - manque, a + manque);
   }

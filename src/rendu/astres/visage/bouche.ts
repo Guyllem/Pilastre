@@ -33,12 +33,17 @@ export function dessinerBouche(trace: Trace): void {
   ctx.fillStyle = ENCRES.nuit;
   ctx.strokeStyle = ENCRES.nuit;
   ctx.lineWidth = trait;
+  if (visage.plisse > 0.5 && bouche > 0.05 && finesse > 0 && (caractere.dents || caractere.quenotte)) {
+    serrerLesDents(ctx, demi, 0.055 + bouche * 0.1, trait, caractere.quenotte ? 3 : 4);
+    ctx.restore();
+    return;
+  }
   tracerLevres(ctx, levres);
   ctx.fill();
   if (hauteur > 0.11 && finesse > 0) {
     ctx.save();
     ctx.clip();
-    remplirBouche(ctx, levres, hauteur, caractere.dents === true && rond < 0.5);
+    remplirBouche(ctx, levres, hauteur, caractere.dents === true && rond < 0.5 && courbe > 0.3);
     ctx.restore();
     tracerLevres(ctx, levres);
   }
@@ -63,7 +68,7 @@ function remplirBouche(ctx: CanvasRenderingContext2D, levres: Levres, hauteur: n
   ctx.ellipse(0, bas * 0.75, demi * 0.62, hauteur * 0.42, 0, 0, TOUR);
   ctx.fill();
   if (!dents) return;
-  const dent = hauteur * 0.3;
+  const dent = hauteur * 0.5;
   ctx.fillStyle = ENCRES.papier;
   ctx.beginPath();
   ctx.moveTo(-demi, -hauteur);
@@ -71,6 +76,32 @@ function remplirBouche(ctx: CanvasRenderingContext2D, levres: Levres, hauteur: n
   ctx.bezierCurveTo(-coin, haut + dent, coin, haut + dent, demi, dent);
   ctx.lineTo(demi, -hauteur);
   ctx.fill();
+}
+
+/** Grimace d'un dur à cuire sous le choc : deux rangées de dents bien serrées. */
+function serrerLesDents(
+  ctx: CanvasRenderingContext2D,
+  demi: number,
+  hauteur: number,
+  trait: number,
+  nombre: number,
+): void {
+  ctx.fillStyle = ENCRES.papier;
+  ctx.lineWidth = trait * 0.9;
+  ctx.beginPath();
+  ctx.roundRect(-demi, -hauteur, demi * 2, hauteur * 2, Math.min(hauteur, demi) * 0.62);
+  ctx.fill();
+  ctx.stroke();
+  ctx.lineWidth = trait * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(-demi, 0);
+  ctx.lineTo(demi, 0);
+  for (let i = 1; i < nombre; i++) {
+    const x = -demi + (i / nombre) * demi * 2;
+    ctx.moveTo(x, -hauteur);
+    ctx.lineTo(x, hauteur);
+  }
+  ctx.stroke();
 }
 
 /** La petite dent de Mars, qui dépasse toujours de la lèvre. */

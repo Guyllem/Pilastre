@@ -1,18 +1,11 @@
 import type { Niveau } from '../../jeu/niveaux.ts';
-import { ENCRES, type Encre } from '../encres.ts';
+import { ENCRES } from '../encres.ts';
 import { TOUR } from './geometrie.ts';
-import { BORD, imprimerContour, imprimerOmbre, imprimerReflet } from './lumiere.ts';
-import { ecartPlaque, type Plaque } from './presse.ts';
+import { BORD, eclairer, imprimerContour } from './lumiere.ts';
+import { SURIMPRESSIONS, ecartPlaque, type Plaque } from './presse.ts';
 import { SURFACES, imprimerSurface } from './surfaces/index.ts';
 
 const COULEURS = ['jaune', 'vermillon', 'bleu'] as const;
-
-/** Ce que donnent deux encres l'une sur l'autre. */
-const SURIMPRESSIONS: readonly (readonly [Plaque, Plaque, Encre])[] = [
-  ['jaune', 'vermillon', 'orange'],
-  ['jaune', 'bleu', 'vert'],
-  ['vermillon', 'bleu', 'brun'],
-];
 
 /** Les détails se décalent un peu moins que les fonds, pour rester lisibles. */
 const RETENUE = 0.6;
@@ -33,12 +26,12 @@ export function imprimerNaissance(
     ctx.fillStyle = ENCRES[encre];
     ctx.fill();
   }
-  for (const [dessous, dessus, encre] of SURIMPRESSIONS) {
+  for (const { dessous, dessus, donne } of SURIMPRESSIONS) {
     ctx.save();
     tracerPlaque(ctx, dessous, registre);
     ctx.clip();
     tracerPlaque(ctx, dessus, registre);
-    ctx.fillStyle = ENCRES[encre];
+    ctx.fillStyle = ENCRES[donne];
     ctx.fill();
     ctx.restore();
   }
@@ -52,8 +45,7 @@ export function imprimerNaissance(
   ctx.rotate(angle);
   imprimerSurface(ctx, niveau, page, { registre: registre * RETENUE, angle });
   ctx.restore();
-  imprimerOmbre(ctx, page, SURFACES[niveau].ombre);
-  imprimerReflet(ctx, page);
+  eclairer(ctx, page, SURFACES[niveau]);
   ctx.restore();
 
   ctx.save();

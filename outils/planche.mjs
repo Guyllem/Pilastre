@@ -1,9 +1,7 @@
 /**
  * Photographie le dessin des astres dans Chrome.
  *
- *   node outils/planche.mjs <module> <dossier de sortie> [--vues planche,pile] [--dpr 2]
- *
- * <module> : chemin depuis la racine du projet, par exemple src/rendu/astres/index.ts.
+ *   node outils/planche.mjs <dossier de sortie> [--vues planche,pile] [--dpr 2]
  */
 import { mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -18,9 +16,9 @@ const { values, positionals } = parseArgs({
     dpr: { type: 'string', default: '1' },
   },
 });
-const [module, sortie] = positionals;
-if (!module || !sortie) {
-  console.error('Usage : node outils/planche.mjs <module> <dossier de sortie> [--vues a,b] [--dpr 2]');
+const [sortie] = positionals;
+if (!sortie) {
+  console.error('Usage : node outils/planche.mjs <dossier de sortie> [--vues a,b] [--dpr 2]');
   process.exit(1);
 }
 
@@ -50,7 +48,7 @@ await Promise.all(
     page.on('console', (message) => {
       if (message.type() === 'error') console.error(`[${vue}] ${message.text()}`);
     });
-    await page.goto(`${base}outils/planche/index.html?module=/${module.replaceAll('\\', '/')}&vue=${vue}`);
+    await page.goto(`${base}outils/planche/index.html?vue=${vue}`);
     try {
       await Promise.race([page.waitForSelector('html[data-pret]', { state: 'attached', timeout: 25000 }), plantage]);
       await page.locator('#planche').screenshot({ path: resolve(sortie, `${vue}.png`) });

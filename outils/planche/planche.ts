@@ -1,9 +1,10 @@
 import { Circle, Edge, Vec2, World } from 'planck';
 import { TOUS_LES_NIVEAUX, fiche, type Niveau } from '../../src/jeu/niveaux.ts';
-import type { DessinAstres, Expression, PoseAstre } from '../../src/rendu/astres/contrat.ts';
+import type { Expression, PoseAstre } from '../../src/rendu/astres/contrat.ts';
+import { dessin } from '../../src/rendu/astres/index.ts';
 import { ENCRES } from '../../src/rendu/encres.ts';
 
-/** Planche de contrôle du dessin des astres : `?module=/chemin.ts&vue=planche|expressions|pile|naissance|rotation`. */
+/** Planche de contrôle du dessin des astres : `?vue=planche|expressions|pile|naissance|rotation`. */
 
 const EXPRESSIONS: readonly Expression[] = [
   'calme',
@@ -25,18 +26,8 @@ interface AstrePose {
 }
 
 const params = new URLSearchParams(location.search);
-const { dessin } = (await import(/* @vite-ignore */ moduleDuProjet())) as { dessin: DessinAstres };
 const canvas = document.querySelector<HTMLCanvasElement>('#planche')!;
 const ctx = canvas.getContext('2d')!;
-
-/** Module demandé dans l'adresse, accepté seulement s'il fait partie des sources du projet. */
-function moduleDuProjet(): string {
-  const url = new URL(params.get('module') ?? '', location.origin);
-  if (url.origin !== location.origin || !/^\/(src|prototypes)\/[\w/-]+\.ts$/.test(url.pathname)) {
-    throw new Error(`Module refusé : ${url.pathname}`);
-  }
-  return url.pathname;
-}
 
 function toile(largeur: number, hauteur: number): void {
   const dpr = window.devicePixelRatio;

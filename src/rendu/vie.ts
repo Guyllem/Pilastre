@@ -1,6 +1,8 @@
 import { Hasard } from '../jeu/hasard.ts';
 import type { Niveau } from '../jeu/niveaux.ts';
 import type { DessinAstres, Expression, PoseAstre, Visage } from './astres/contrat.ts';
+import { borner } from './courbes.ts';
+import { manieDe } from './manies.ts';
 
 /** Ce qu'un astre perçoit de la partie à un instant donné. */
 export interface Perception {
@@ -33,6 +35,11 @@ const REPOS_AVANT_REDRESSEMENT = 0.45;
 const VITESSE_DE_REPOS = 0.4;
 const ENNUI_AVANT_SOMMEIL = 38;
 const CHOC_GRIMACANT = 0.22;
+
+/** Vitesses auxquelles un astre se laisse aller à sa manie, puis s'en détourne, par seconde. */
+const DETENTE = 1.6;
+const ATTENTION = 9;
+
 const RAIDEUR = 620;
 const AMORTI = 15;
 
@@ -63,6 +70,7 @@ export class VieAstre {
   #repos = 0;
   #regardX = 0;
   #regardY = 0;
+  #tranquillite = 0;
   #naissance: number;
   #ecrasement = 0;
   #vitesseEcrasement = 0;
@@ -122,7 +130,8 @@ export class VieAstre {
     this.#humeurRestante -= dt;
     this.#ennui = perception.vitesse > VITESSE_DE_REPOS || perception.danger > 0 ? 0 : this.#ennui + dt;
 
-    const cible = this.#visagePour(this.niveau, this.#expression(perception));
+    const expression = this.#expression(perception);
+    const cible = this.#visagePour(this.niveau, expression);
     const glissement = 1 - Math.exp(-dt * 17);
     const visage = { ...this.#visage };
     for (const cle of Object.keys(visage) as (keyof Visage)[]) {
@@ -137,14 +146,19 @@ export class VieAstre {
     this.#cligner(dt);
     this.#rebondir(dt);
     this.#seRedresser(dt, perception);
+    this.#seDetendre(dt, expression);
   }
 
   pose(): PoseAstre {
+    const manie = manieDe(this.niveau, this.#temps, this.#tranquillite);
     return {
-      angle: this.#angle + this.#decalage,
-      regardX: this.#regardX,
-      regardY: this.#regardY,
-      visage: { ...this.#visage, ouverture: this.#visage.ouverture * this.#paupiere() },
+      angle: this.#angle + this.#decalage + manie.penche,
+      regardX: borner(this.#regardX + manie.lacet, -1, 1),
+      regardY: borner(this.#regardY + manie.tangage, -1, 1),
+      visage: {
+        ...this.#visage,
+        ouverture: this.#visage.ouverture * this.#paupiere() * (1 - manie.lourdeur),
+      },
       temps: this.#temps,
       registre: this.#naissance >= 1 ? 0 : (1 - this.#naissance) ** 1.6,
     };
@@ -196,13 +210,18 @@ export class VieAstre {
     this.#elan = borner(this.#elan, -3.2, 3.2);
     this.#decalage += this.#elan * dt;
   }
+
+  /** Posé, calme et sans rien à regarder, il se laisse aller à sa manie ; sinon il l'oublie aussitôt. */
+  #seDetendre(dt: number, expression: Expression): void {
+    if (this.#reduites) return;
+    const pose = expression === 'calme' && this.#repos >= REPOS_AVANT_REDRESSEMENT;
+    const cible = pose ? 1 - Math.min(1, Math.hypot(this.#regardX, this.#regardY)) : 0;
+    const vitesse = cible > this.#tranquillite ? DETENTE : ATTENTION;
+    this.#tranquillite += (cible - this.#tranquillite) * (1 - Math.exp(-dt * vitesse));
+  }
 }
 
 /** Ramène un angle entre -π et π. */
 function tour(angle: number): number {
   return angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
-}
-
-function borner(valeur: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, valeur));
 }

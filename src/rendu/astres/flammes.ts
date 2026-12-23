@@ -1,34 +1,26 @@
-import { ENCRES, type Encre } from '../encres.ts';
+import { ENCRES } from '../encres.ts';
 import { finessePour } from './echelle.ts';
-import { TOUR } from './geometrie.ts';
-import { ecartPlaque, type Plaque } from './presse.ts';
+import { TOUR, type Point } from './geometrie.ts';
+import { ecartPlaque } from './presse.ts';
 
-interface Couronne {
-  readonly plaque: Plaque;
-  readonly encre: Encre;
-  /** Hauteur des langues au-dessus du disque. */
+/** Les langues prennent racine sous le corps, qui les recouvre ensuite. */
+const PIED = 0.9;
+
+/** Hauteur au-dessus du disque, et largeur rapportée à la place de chacune. */
+const GRANDE = { hauteur: 0.33, largeur: 1.2 };
+const PETITE = { hauteur: 0.2, largeur: 1 };
+
+/** Ce qu'une langue occupe de sa propre forme : tout pour le bord, moins pour le cœur, plus droit. */
+interface Part {
   readonly hauteur: number;
-  /** Demi-largeur au pied. */
-  readonly demi: number;
-  /** Décalage angulaire, en langues. */
-  readonly decalage: number;
-  /** Ampleur de l'ondulation. */
-  readonly onde: number;
+  readonly largeur: number;
+  readonly penche: number;
 }
 
-/** De longues langues rouges qui ondulent, et entre elles de petites pointes orangées. */
-const COURONNES: readonly Couronne[] = [
-  { plaque: 'vermillon', encre: 'vermillon', hauteur: 0.33, demi: 0.15, decalage: 0, onde: 0.075 },
-  { plaque: 'jaune', encre: 'orange', hauteur: 0.19, demi: 0.135, decalage: 0.5, onde: 0.03 },
-];
+const BORD: Part = { hauteur: 1, largeur: 1, penche: 1 };
+const COEUR: Part = { hauteur: 0.6, largeur: 0.6, penche: 0.42 };
 
-/** Les langues prennent racine sous le corps. */
-const PIED = 0.94;
-
-/** Mailles d'un bord de langue, du pied à la pointe. */
-const MAILLES = 5;
-
-/** Couronne du Soleil ; `page` est son rayon en pixels de la page. */
+/** Couronne du Soleil : des langues de feu à deux tons, toutes couchées du même côté, qui ondulent. */
 export function dessinerFlammes(
   ctx: CanvasRenderingContext2D,
   page: number,
@@ -37,53 +29,56 @@ export function dessinerFlammes(
   temps: number,
   registre: number,
 ): void {
-  const minuscule = finessePour(page) === 0;
-  const nombre = minuscule ? 10 : 14;
-  const ampleur = minuscule ? 1.25 : 1;
+  const nombre = finessePour(page) === 0 ? 10 : 14;
   ctx.save();
-  ctx.lineWidth = trait * 1.6;
+  ctx.translate(...ecartPlaque('vermillon', registre));
+  ctx.rotate(angle);
+  tracerCouronne(ctx, nombre, temps, BORD);
+  ctx.lineWidth = trait * 1.1;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = ENCRES.nuit;
-  for (const couronne of COURONNES) {
-    ctx.save();
-    ctx.translate(...ecartPlaque(couronne.plaque, registre));
-    ctx.beginPath();
-    for (let i = 0; i < nombre; i++) {
-      const axe = angle + ((i + couronne.decalage) / nombre) * TOUR;
-      tracerLangue(ctx, couronne, ampleur, axe, temps * 1.9 + i * 2.3);
-    }
-    ctx.stroke();
-    ctx.fillStyle = ENCRES[couronne.encre];
-    ctx.fill();
-    ctx.restore();
-  }
+  ctx.stroke();
+  ctx.fillStyle = ENCRES.vermillon;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(...ecartPlaque('jaune', registre));
+  ctx.rotate(angle);
+  tracerCouronne(ctx, nombre, temps, COEUR);
+  ctx.fillStyle = ENCRES.orange;
+  ctx.fill();
   ctx.restore();
 }
 
-/** Langue de feu dressée sur un axe : ventrue au pied, effilée au bout, parcourue d'une onde. */
-function tracerLangue(chemin: CanvasPath, couronne: Couronne, ampleur: number, axe: number, phase: number): void {
-  const [c, s] = [Math.cos(axe), Math.sin(axe)];
-  const hauteur = couronne.hauteur * ampleur * (1 + 0.09 * Math.sin(phase * 0.7)) + 1 - PIED;
-  const pointer = (maille: number, cote: number): [number, number] => {
-    const t = maille / MAILLES;
-    const largeur = couronne.demi * ampleur * (1 - t) * (1 + 0.62 * Math.sin(Math.PI * t));
-    const x = PIED + t * hauteur;
-    const y = cote * largeur + couronne.onde * t * Math.sin(4.2 * t - phase);
-    return [x * c - y * s, x * s + y * c];
-  };
-  chemin.moveTo(...pointer(0, -1));
-  tracerBord(chemin, (maille) => pointer(maille, -1));
-  tracerBord(chemin, (maille) => pointer(MAILLES - maille, 1));
-  chemin.closePath();
+function tracerCouronne(ctx: CanvasRenderingContext2D, nombre: number, temps: number, part: Part): void {
+  const place = TOUR / nombre;
+  ctx.beginPath();
+  for (let i = 0; i < nombre; i++) {
+    const { hauteur, largeur } = i % 2 === 0 ? GRANDE : PETITE;
+    const phase = i * 2.4;
+    const souffle = 1 + 0.12 * Math.sin(temps * 1.7 + phase);
+    const penche = place * (0.34 + 0.15 * Math.sin(temps * 1.2 + phase * 1.3));
+    tracerLangue(ctx, i * place, {
+      hauteur: hauteur * souffle * part.hauteur,
+      largeur: (place / 2) * largeur * part.largeur,
+      penche: penche * part.penche,
+    });
+  }
 }
 
-/** Suit un bord d'une extrémité à l'autre en adoucissant les mailles intermédiaires. */
-function tracerBord(chemin: CanvasPath, pointer: (maille: number) => [number, number]): void {
-  let [x, y] = pointer(1);
-  for (let maille = 2; maille < MAILLES; maille++) {
-    const [sx, sy] = pointer(maille);
-    chemin.quadraticCurveTo(x, y, (x + sx) / 2, (y + sy) / 2);
-    [x, y] = [sx, sy];
-  }
-  chemin.quadraticCurveTo(x, y, ...pointer(MAILLES));
+/** Langue ventrue d'un côté, creusée de l'autre, la pointe couchée ; largeur et penchant en radians. */
+function tracerLangue(chemin: CanvasPath, axe: number, { hauteur: h, largeur: l, penche }: Part): void {
+  const point = (rayon: number, ecart: number): Point => [
+    Math.cos(axe + ecart) * rayon,
+    Math.sin(axe + ecart) * rayon,
+  ];
+  chemin.moveTo(...point(PIED, -l));
+  chemin.bezierCurveTo(
+    ...point(1 + h * 0.3, -l * 1.02),
+    ...point(1 + h * 0.72, -l * 0.42 + penche * 0.3),
+    ...point(1 + h, penche),
+  );
+  chemin.bezierCurveTo(...point(1 + h * 0.6, l * 0.16 + penche * 0.35), ...point(1 + h * 0.2, l * 0.5), ...point(PIED, l));
+  chemin.closePath();
 }

@@ -1,12 +1,19 @@
-import { tracerRond } from '../geometrie.ts';
+import { tracerBoucle, tracerRond, type Point } from '../geometrie.ts';
 import type { Surface } from './surface.ts';
+
+/** Terres sombres du sud, où le cœur plante sa pointe. */
+const TERRES: readonly Point[] = [
+  [-1.1, 0.12], [-0.86, 0.16], [-0.64, 0.34], [-0.36, 0.4], [0, 0.46], [0.36, 0.38], [0.66, 0.36], [0.88, 0.2],
+  [1.1, 0.16], [1.1, 1.1], [-1.1, 1.1],
+];
 
 /** Son grand cœur clair, assez grand pour lui servir de visage. */
 export const pluton: Surface = {
   fond: 'rose',
   ombre: { encre: 'brun', opacite: 0.55 },
   imprimer(presse) {
-    presse.aplat('vermillon', 'brun', (c) => c.rect(-1, -1, 2, 2), { opacite: 0.3 });
+    presse.aplat('vermillon', 'vermillon', (c) => c.rect(-1, -1, 2, 2), { opacite: 0.22 });
+    presse.aplat('bleu', 'brun', (c) => tracerBoucle(c, TERRES), { opacite: 0.85 });
     presse.aplat('jaune', 'papier', tracerCoeur, { lisere: 'rose' });
     if (presse.finesse < 2) return;
     presse.aplat(

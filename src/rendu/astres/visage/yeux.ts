@@ -1,5 +1,7 @@
+import type { Visage } from '../contrat.ts';
 import { ENCRES } from '../../encres.ts';
 import { TOUR, borner, melanger, tourner } from '../geometrie.ts';
+import type { Caractere } from './caracteres.ts';
 import { GLISSEMENT, OEIL, pastille, type Trace } from './trace.ts';
 
 /** Rapport des poignées de Bézier qui dessinent un quart d'ellipse. */
@@ -16,6 +18,12 @@ interface Amande {
   readonly rx: number;
   readonly haut: number;
   readonly bas: number;
+}
+
+/** Ouverture d'un œil. Chez qui fait des clins d'œil, la joie rouvre peu à peu l'œil gauche. */
+export function ouvertureDeLOeil({ ouverture, rire, plisse }: Visage, { clin }: Caractere, cote: Cote): number {
+  if (!clin || cote === 1) return ouverture;
+  return melanger(ouverture, 0.95, borner((rire - 0.3) / 0.7, 0, 1) * (1 - plisse));
 }
 
 /**
@@ -36,8 +44,9 @@ export function dessinerOeil(trace: Trace, cote: Cote): void {
     return;
   }
 
-  const ouvert = borner(visage.ouverture, 0, 1) * (1 - 2 * visage.plisse);
-  const ampleur = 1 + Math.max(0, visage.ouverture - 1);
+  const ouverture = ouvertureDeLOeil(visage, caractere, cote);
+  const ouvert = borner(ouverture, 0, 1) * (1 - 2 * visage.plisse);
+  const ampleur = 1 + Math.max(0, ouverture - 1);
   const ry = OEIL.ry * ampleur;
   const pli = -visage.rire * ry * 0.62;
   const amande: Amande = {

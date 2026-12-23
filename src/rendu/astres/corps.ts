@@ -5,7 +5,7 @@ import { epaisseurTrait, mesurer } from './echelle.ts';
 import { dessinerFlammes } from './flammes.ts';
 import { borner } from './geometrie.ts';
 import { gravure, poserGravure } from './gravures.ts';
-import { imprimerContour, imprimerOmbre, imprimerReflet } from './lumiere.ts';
+import { eclairer, imprimerContour } from './lumiere.ts';
 import { imprimerNaissance } from './naissance.ts';
 import { SURFACES, imprimerSurface } from './surfaces/index.ts';
 import { dessinerVisage } from './visage/index.ts';
@@ -61,14 +61,14 @@ export function dessinerCorps(
     ctx.restore();
     poserGravure(ctx, gravure(`lumiere-${niveau}`, ecran, (c) => imprimerLumiere(c, niveau, page)));
   }
-  if (aUnAnneau(niveau)) dessinerAnneauAvant(ctx, niveau, pose.angle, epaisseurTrait(page), registre);
-  dessinerVisage(ctx, niveau, tailles, pose, registre);
+  dessinerVisage(ctx, niveau, tailles, pose, registre, () => {
+    if (aUnAnneau(niveau)) dessinerAnneauAvant(ctx, niveau, pose.angle, epaisseurTrait(page), registre);
+  });
   ctx.restore();
 }
 
 /** Tout ce qui ne tourne jamais avec l'astre. */
 function imprimerLumiere(ctx: CanvasRenderingContext2D, niveau: Niveau, page: number): void {
-  imprimerOmbre(ctx, page, SURFACES[niveau].ombre);
-  imprimerReflet(ctx, page);
+  eclairer(ctx, page, SURFACES[niveau]);
   imprimerContour(ctx, page, niveau);
 }

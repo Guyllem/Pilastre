@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { TOUS_LES_NIVEAUX } from '../../src/jeu/niveaux.ts';
 import type { Expression, Visage } from '../../src/rendu/astres/contrat.ts';
 import { VieAstre, type Perception } from '../../src/rendu/vie.ts';
 
@@ -161,6 +162,44 @@ describe('la vie d’un astre', () => {
     vie.heurter(1, 0);
     vivre(vie, 0.1);
     expect(vie.ecrasement).toBe(0);
+  });
+
+  describe('ses manies', () => {
+    /** Ampleur du mouvement de tête sur dix secondes, regard et inclinaison confondus. */
+    function agitation(vie: VieAstre, perception: Partial<Perception> = {}): number {
+      const releves: number[][] = [];
+      for (let i = 0; i < 600; i++) {
+        vie.avancer(IMAGE, { ...CALME, ...perception });
+        const { angle, regardX, regardY } = vie.pose();
+        releves.push([angle, regardX, regardY]);
+      }
+      return Math.max(...[0, 1, 2].map((k) => Math.max(...releves.map((r) => r[k]!)) - Math.min(...releves.map((r) => r[k]!))));
+    }
+
+    test.each(TOUS_LES_NIVEAUX)('au repos, l’astre de niveau %i a la sienne, sans jamais sauter', (niveau) => {
+      const vie = creer({ niveau });
+      vivre(vie, 4);
+      expect(agitation(vie)).toBeGreaterThan(0.1);
+      let avant = vie.pose();
+      for (let i = 0; i < 600; i++) {
+        vie.avancer(IMAGE, CALME);
+        const pose = vie.pose();
+        for (const cle of ['angle', 'regardX', 'regardY'] as const) expect(Math.abs(pose[cle] - avant[cle])).toBeLessThan(0.12);
+        avant = pose;
+      }
+    });
+
+    test('elles s’effacent dès qu’il a quelque chose à regarder', () => {
+      const vie = creer({ niveau: 3 });
+      vivre(vie, 4, { regardX: 1 });
+      expect(agitation(vie, { regardX: 1 })).toBeLessThan(0.02);
+    });
+
+    test('animations réduites : aucune', () => {
+      const vie = creer({ niveau: 3, animationsReduites: true });
+      vivre(vie, 4);
+      expect(agitation(vie)).toBeLessThan(0.02);
+    });
   });
 
   test('endormi pour de bon en fin de partie, il ne se réveille plus', () => {

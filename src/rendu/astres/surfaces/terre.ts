@@ -48,17 +48,18 @@ export const terre: Surface = {
       },
       { lisere: 'jaune' },
     );
-    presse.aplat('trait', 'papier', (c) => tracerNuage(c, -0.2, -0.42, 0.27));
+    presse.aplat('trait', 'papier', (c) => {
+      tracerNuage(c, -0.1, -0.42, 0.52);
+      tracerNuage(c, 0.5, -0.66, 0.4);
+    });
   },
 };
 
-/** Nuage d'affiche : base plate, trois bosses. */
+/** Nuage d'imprimeur : trois bandes arrondies empilées de travers. */
 function tracerNuage(c: CanvasPath, x: number, y: number, taille: number): void {
-  const t = taille;
-  c.moveTo(x - t, y);
-  c.bezierCurveTo(x - 1.25 * t, y - 0.34 * t, x - 0.72 * t, y - 0.5 * t, x - 0.56 * t, y - 0.34 * t);
-  c.bezierCurveTo(x - 0.5 * t, y - 0.86 * t, x + 0.12 * t, y - 0.84 * t, x + 0.18 * t, y - 0.42 * t);
-  c.bezierCurveTo(x + 0.4 * t, y - 0.66 * t, x + 0.78 * t, y - 0.5 * t, x + 0.72 * t, y - 0.24 * t);
-  c.bezierCurveTo(x + 1.02 * t, y - 0.32 * t, x + 1.18 * t, y - 0.04 * t, x + t, y);
-  c.closePath();
+  const epaisseur = 0.17 * taille;
+  for (const [dx, dy, part] of [[0, 0, 1], [-0.26, -0.15, 0.6], [0.32, 0.15, 0.64]] as const) {
+    const longueur = 0.74 * part * taille;
+    c.roundRect(x + dx * taille - longueur / 2, y + dy * taille - epaisseur / 2, longueur, epaisseur, epaisseur / 2);
+  }
 }
