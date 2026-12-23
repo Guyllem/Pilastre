@@ -120,13 +120,13 @@ export interface Choc {
   y: number;
 }
 
-/** Le conteneur et la physique des astres, sans aucune règle du jeu. */
+/** Le conteneur et la physique des astres, sans aucune règle du jeu. Le fond est à y = `hauteur`. */
 export class Monde {
   readonly #monde = new World({ gravity: { x: 0, y: GRAVITE } });
   readonly #astres = new Map<number, AstreEnJeu>();
   #chocs: Choc[] = [];
 
-  constructor() {
+  constructor(largeur = LARGEUR, hauteur = HAUTEUR) {
     const parois = this.#monde.createBody();
     const epaisseur = 2;
     const hautes = 40;
@@ -135,9 +135,9 @@ export class Monde {
         shape: new Box(demiLargeur, demiHauteur, { x, y }),
         friction: FROTTEMENT_PAROIS,
       });
-    ajouter(LARGEUR, epaisseur, LARGEUR / 2, HAUTEUR + epaisseur);
-    ajouter(epaisseur, hautes, -epaisseur, HAUTEUR - hautes);
-    ajouter(epaisseur, hautes, LARGEUR + epaisseur, HAUTEUR - hautes);
+    ajouter(largeur, epaisseur, largeur / 2, hauteur + epaisseur);
+    ajouter(epaisseur, hautes, -epaisseur, hauteur - hautes);
+    ajouter(epaisseur, hautes, largeur + epaisseur, hauteur - hautes);
 
     this.#monde.on('begin-contact', (contact) => {
       const a = contact.getFixtureA().getBody();
