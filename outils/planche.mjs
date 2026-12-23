@@ -45,17 +45,19 @@ await Promise.all(
       viewport: { width: 1600, height: 1200 },
       deviceScaleFactor: Number(values.dpr),
     });
-    page.on('pageerror', (erreur) => {
-      echec = true;
-      console.error(`[${vue}] ${erreur.message}`);
-    });
+    const plantage = new Promise((_, refuser) => page.once('pageerror', refuser));
     page.on('console', (message) => {
       if (message.type() === 'error') console.error(`[${vue}] ${message.text()}`);
     });
     await page.goto(`${base}outils/planche/index.html?module=/${module.replaceAll('\\', '/')}&vue=${vue}`);
-    await page.waitForSelector('html[data-pret]', { state: 'attached', timeout: 25000 });
-    await page.locator('#planche').screenshot({ path: resolve(sortie, `${vue}.png`) });
-    console.log(`${vue}.png`);
+    try {
+      await Promise.race([page.waitForSelector('html[data-pret]', { state: 'attached', timeout: 25000 }), plantage]);
+      await page.locator('#planche').screenshot({ path: resolve(sortie, `${vue}.png`) });
+      console.log(`${vue}.png`);
+    } catch (erreur) {
+      echec = true;
+      console.error(`[${vue}] ${erreur.message}`);
+    }
   }),
 );
 
