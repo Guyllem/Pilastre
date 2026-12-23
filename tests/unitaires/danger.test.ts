@@ -1,0 +1,78 @@
+import { describe, expect, test } from 'vitest';
+import { DELAI_DEFAITE, GRACE_LACHER, HAUTEUR } from '../../src/jeu/constantes.ts';
+import { fiche } from '../../src/jeu/niveaux.ts';
+import { avancerDe, deType, partieAvec, pileTropHaute } from './outils.ts';
+
+describe('danger et défaite', () => {
+  test('un astre qui reste environ 2 secondes au-dessus de la limite fait perdre', () => {
+    const partie = partieAvec(pileTropHaute());
+    avancerDe(partie, DELAI_DEFAITE - 0.2);
+    expect(partie.finie).toBe(false);
+    const evenements = avancerDe(partie, 0.4);
+    expect(partie.finie).toBe(true);
+    expect(deType(evenements, 'fin')).toHaveLength(1);
+  });
+
+  test('le danger monte progressivement de 0 à 1', () => {
+    const partie = partieAvec(pileTropHaute());
+    expect(partie.danger).toBe(0);
+    avancerDe(partie, DELAI_DEFAITE / 2);
+    expect(partie.danger).toBeGreaterThan(0.4);
+    expect(partie.danger).toBeLessThan(0.6);
+  });
+
+  test('un astre qui vient d’être lâché a un sursis', () => {
+    const situation = pileTropHaute();
+    const partie = partieAvec({
+      ...situation,
+      astres: situation.astres!.map(([n, x, y, plus]) => [n, x, y, { ...plus, grace: GRACE_LACHER }]),
+    });
+    avancerDe(partie, GRACE_LACHER - 0.1);
+    expect(partie.danger).toBe(0);
+    avancerDe(partie, DELAI_DEFAITE - 0.1);
+    expect(partie.finie).toBe(false);
+    avancerDe(partie, 0.4);
+    expect(partie.finie).toBe(true);
+  });
+
+  test('un astre tenu ou en pleine chute ne déclenche aucun danger', () => {
+    const partie = partieAvec({ courant: 5 });
+    avancerDe(partie, 5);
+    expect(partie.danger).toBe(0);
+    partie.lacher();
+    avancerDe(partie, 3);
+    expect(partie.danger).toBe(0);
+    expect(partie.finie).toBe(false);
+  });
+
+  test('un passage bref au-dessus de la limite ne fait pas perdre', () => {
+    const partie = partieAvec({ astres: [[4, 5, -0.5, { vy: -22 }]] });
+    const evenements = avancerDe(partie, 4);
+    expect(partie.finie).toBe(false);
+    expect(partie.danger).toBe(0);
+    expect(deType(evenements, 'fin')).toEqual([]);
+  });
+
+  test('la proximité de la limite est signalée avant le danger', () => {
+    const bas = partieAvec({ astres: [[4, 5, HAUTEUR - fiche(4).rayon]] });
+    avancerDe(bas, 0.1);
+    expect(bas.proximite).toBe(0);
+    const haut = partieAvec(pileTropHaute());
+    avancerDe(haut, 0.1);
+    expect(haut.proximite).toBe(1);
+  });
+
+  test('une fois la partie perdue, plus rien ne bouge et plus rien ne s’utilise', () => {
+    const partie = partieAvec(pileTropHaute());
+    avancerDe(partie, DELAI_DEFAITE + 0.5);
+    expect(partie.finie).toBe(true);
+    const avant = JSON.stringify(partie.exporter());
+    const cible = partie.astres[0]!.id;
+    expect(partie.lacher()).toBe(false);
+    expect(partie.utiliserMeteorite(cible)).toBe(false);
+    expect(partie.utiliserEtoile(cible)).toBe(false);
+    expect(partie.utiliserOnde()).toBe(false);
+    avancerDe(partie, 1);
+    expect(JSON.stringify(partie.exporter())).toBe(avant);
+  });
+});
