@@ -258,9 +258,7 @@ export class ScenePartie {
       case 'fusion':
         this.#absorber(evenement.parents, evenement.x, evenement.y);
         this.#naitre(evenement.id, evenement.niveau, evenement.x, evenement.y);
-        this.#effets.ajouter(
-          pointsGagnes(evenement.x, evenement.y - fiche(evenement.niveau).rayon, evenement.points, 0.42 + evenement.niveau * 0.055),
-        );
+        this.#afficherLesPoints(evenement.x, evenement.y - fiche(evenement.niveau).rayon, evenement.points, 0.42 + evenement.niveau * 0.055);
         break;
       case 'evolution':
         this.#vies.delete(evenement.ancien);
@@ -351,6 +349,19 @@ export class ScenePartie {
       duree: 0.55 + ampleur * 0.45,
     });
   }
+
+  /** Affiche les points gagnés ; ceux d'une réaction en chaîne se rangent les uns au-dessus des autres. */
+  #afficherLesPoints(x: number, y: number, points: number, taille: number): void {
+    const recents = this.#derniersPoints.filter((p) => this.#temps - p.instant < 0.75);
+    let hauteur = y;
+    for (const p of recents) {
+      if (Math.abs(p.x - x) < 1.6 && Math.abs(p.y - hauteur) < taille) hauteur = p.y - taille;
+    }
+    this.#derniersPoints = [...recents, { x, y: hauteur, instant: this.#temps }];
+    this.#effets.ajouter(pointsGagnes(x, hauteur, points, taille));
+  }
+
+  #derniersPoints: { x: number; y: number; instant: number }[] = [];
 
   #exploser(x: number, y: number, points: number): void {
     this.#regarder(x, y, 2);

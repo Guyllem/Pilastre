@@ -249,11 +249,16 @@ export function supernova(x: number, y: number): Effet {
         const ouverture = freiner(portion(t, debut, debut + 0.3));
         const vide = accelerer(portion(t, 0.34 + debut, 0.86 + debut));
         if (ouverture <= 0 || vide >= 1) continue;
-        ctx.fillStyle = ENCRES[encre];
+        ctx.save();
         ctx.beginPath();
         eclat(ctx, taille * ouverture * (1 + vide * 0.22), branches, debut * 9 + t * 0.35);
-        if (vide > 0) ctx.arc(0, 0, taille * 1.25 * vide, 0, Math.PI * 2, true);
-        ctx.fill('evenodd');
+        ctx.clip();
+        ctx.fillStyle = ENCRES[encre];
+        ctx.beginPath();
+        ctx.rect(-taille * 2, -taille * 2, taille * 4, taille * 4);
+        ctx.arc(0, 0, taille * 1.25 * vide, 0, Math.PI * 2, true);
+        ctx.fill();
+        ctx.restore();
       }
     },
   };
