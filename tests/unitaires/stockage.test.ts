@@ -1,0 +1,132 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import { Partie } from '../../src/jeu/partie.ts';
+import { PALMARES_VIDE, inscrire } from '../../src/jeu/palmares.ts';
+import { REGLAGES_PAR_DEFAUT } from '../../src/jeu/reglages.ts';
+import { Stockage, type Boite } from '../../src/jeu/stockage.ts';
+
+/** localStorage minimal, en mémoire. */
+class BoiteEnMemoire implements Boite {
+  readonly contenu = new Map<string, string>();
+  getItem = (cle: string) => this.contenu.get(cle) ?? null;
+  setItem = (cle: string, valeur: string) => void this.contenu.set(cle, valeur);
+  removeItem = (cle: string) => void this.contenu.delete(cle);
+}
+
+const resultat = {
+  score: 300, date: 5, plusGrand: 6, fusions: 3, lachers: 8, supernovas: 0, objetsUtilises: 0, duree: 40,
+} as const;
+
+let boite: BoiteEnMemoire;
+beforeEach(() => {
+  boite = new BoiteEnMemoire();
+});
+
+describe('stockage local', () => {
+  test('au premier lancement : aucune partie, palmarès vide, réglages par défaut, règles à montrer', () => {
+    const stockage = new Stockage(boite, 'a');
+    expect(stockage.lirePartie()).toBeNull();
+    expect(stockage.lirePalmares()).toEqual(PALMARES_VIDE);
+    expect(stockage.lireReglages()).toEqual(REGLAGES_PAR_DEFAUT);
+    expect(stockage.reglesVues).toBe(false);
+  });
+
+  test('tout ce qui est écrit se retrouve après une fermeture', () => {
+    const avant = new Stockage(boite, 'a');
+    const partie = Partie.nouvelle(3).exporter();
+    const palmares = inscrire(PALMARES_VIDE, resultat).palmares;
+    avant.prendreLaMain();
+    avant.ecrirePartie(partie);
+    avant.ecrirePalmares(palmares);
+    avant.ecrireReglages({ musique: 0.2, effets: 0, animationsReduites: true });
+    avant.marquerReglesVues();
+
+    const apres = new Stockage(boite, 'b');
+    expect(apres.lirePartie()).toEqual(partie);
+    expect(apres.lirePalmares()).toEqual(palmares);
+    expect(apres.lireReglages()).toEqual({ musique: 0.2, effets: 0, animationsReduites: true });
+    expect(apres.reglesVues).toBe(true);
+  });
+
+  test('effacer la partie laisse le palmarès et les réglages', () => {
+    const stockage = new Stockage(boite, 'a');
+    stockage.prendreLaMain();
+    stockage.ecrirePartie(Partie.nouvelle(3).exporter());
+    stockage.ecrirePalmares(inscrire(PALMARES_VIDE, resultat).palmares);
+    stockage.effacerPartie();
+    expect(stockage.lirePartie()).toBeNull();
+    expect(stockage.lirePalmares().meilleures).toHaveLength(1);
+  });
+
+  test('tout effacer remet le jeu comme au premier lancement, sans toucher aux données des autres', () => {
+    boite.setItem('autre-site', 'précieux');
+    const stockage = new Stockage(boite, 'a');
+    stockage.prendreLaMain();
+    stockage.ecrirePartie(Partie.nouvelle(3).exporter());
+    stockage.ecrireReglages({ musique: 0, effets: 0, animationsReduites: true });
+    stockage.ecrirePalmares(inscrire(PALMARES_VIDE, resultat).palmares);
+    stockage.marquerReglesVues();
+    stockage.toutEffacer();
+    expect([...boite.contenu.keys()]).toEqual(['autre-site']);
+    expect(stockage.reglesVues).toBe(false);
+  });
+
+  test('des données illisibles n’empêchent jamais le jeu de démarrer', () => {
+    const source = new Stockage(boite, 'a');
+    source.prendreLaMain();
+    source.ecrirePartie(Partie.nouvelle(3).exporter());
+    source.ecrirePalmares(PALMARES_VIDE);
+    source.ecrireReglages(REGLAGES_PAR_DEFAUT);
+    for (const cle of boite.contenu.keys()) boite.setItem(cle, '{abîmé');
+    const stockage = new Stockage(boite, 'b');
+    expect(stockage.lirePartie()).toBeNull();
+    expect(stockage.lirePalmares()).toEqual(PALMARES_VIDE);
+    expect(stockage.lireReglages()).toEqual(REGLAGES_PAR_DEFAUT);
+  });
+
+  test('un stockage refusé par le navigateur est signalé, sans exception', () => {
+    const refuse = () => {
+      throw new Error('interdit');
+    };
+    const stockage = new Stockage({ getItem: refuse, setItem: refuse, removeItem: refuse }, 'a');
+    expect(stockage.disponible).toBe(false);
+    expect(stockage.prendreLaMain()).toBeUndefined();
+    expect(stockage.ecrirePartie(Partie.nouvelle(1).exporter())).toBe(false);
+    expect(stockage.lirePartie()).toBeNull();
+    expect(() => stockage.toutEffacer()).not.toThrow();
+    expect(new Stockage(null, 'a').disponible).toBe(false);
+    expect(new Stockage(boite, 'a').disponible).toBe(true);
+  });
+});
+
+describe('le jeu ouvert dans deux fenêtres', () => {
+  test('une fenêtre oubliée n’écrase pas la partie continuée ailleurs', () => {
+    const oubliee = new Stockage(boite, 'a');
+    const active = new Stockage(boite, 'b');
+    const ancienne = Partie.nouvelle(1);
+    const recente = Partie.nouvelle(2);
+
+    oubliee.prendreLaMain();
+    expect(oubliee.ecrirePartie(ancienne.exporter())).toBe(true);
+    active.prendreLaMain();
+    expect(active.ecrirePartie(recente.exporter())).toBe(true);
+
+    expect(oubliee.aLaMain).toBe(false);
+    expect(oubliee.ecrirePartie(ancienne.exporter())).toBe(false);
+    oubliee.effacerPartie();
+    expect(active.lirePartie()).toEqual(recente.exporter());
+  });
+
+  test('la fenêtre oubliée peut reprendre la main', () => {
+    const a = new Stockage(boite, 'a');
+    const b = new Stockage(boite, 'b');
+    a.prendreLaMain();
+    b.prendreLaMain();
+    a.prendreLaMain();
+    expect(a.aLaMain).toBe(true);
+    expect(b.aLaMain).toBe(false);
+  });
+
+  test('sans prise de main, une fenêtre n’écrit aucune partie', () => {
+    expect(new Stockage(boite, 'a').ecrirePartie(Partie.nouvelle(1).exporter())).toBe(false);
+  });
+});
