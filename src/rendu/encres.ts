@@ -15,6 +15,8 @@ export const ENCRES = {
   nuitClaire: '#2A4A4E',
   /** Papier crème : textes, réserves, reflets. */
   papier: '#F4E7CB',
+  /** Papier terni : textes secondaires de l'interface. */
+  papierDoux: '#C9CFBD',
 
   vermillon: '#E4532F',
   jaune: '#F5B52E',
