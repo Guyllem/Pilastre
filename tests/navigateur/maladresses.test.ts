@@ -232,31 +232,34 @@ for (const taille of [GRAND, PETIT, [420, 800]] as const) {
 test.concurrent('passer sur un bouton d’objet ne déplace plus le satellite',
   avec(POSEE, PETIT, async ({ page }, expect) => {
     await jouerOuReprendre(page);
+    await fairePasser(page, 0.2);
     const milieu = (await cadre(page)).versEcran(3, 3);
     await page.mouse.move(milieu.x, milieu.y);
     const { x, y, width, height } = (await page.getByRole('button', { name: /^Météorite/ }).boundingBox())!;
     await page.mouse.move(x + width / 2, y + height / 2);
-    await page.waitForTimeout(1200);
+    await fairePasser(page, 1.2);
     expect((await lirePartie(page))!.visee).toBeCloseTo(3, 0);
-  }));
+  }, true));
 
 for (const taille of [PETIT, [640, 480], [500, 500], [420, 800], [360, 640], [960, 410]] as const) {
   test.concurrent(`météorite sur l’astre qui dépasse en ${taille.join(' × ')} : la consigne ne le cache pas`,
     avec(COLONNE, taille, async ({ page }, expect) => {
       await jouerOuReprendre(page);
-      await page.waitForTimeout(350);
+      await fairePasser(page, 0.35);
       await page.keyboard.press('1');
       const partie = (await lirePartie(page))!;
       const haut = partie.astres.reduce((a, b) => (b.y < a.y ? b : a));
       const point = (await cadre(page)).versEcran(haut.x, haut.y);
       expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.className, point)).not.toMatch(/consigne|bouton/);
       await page.mouse.move(point.x, point.y);
-      await page.waitForTimeout(80);
+      await fairePasser(page, 0.1);
       await page.mouse.down();
       await page.mouse.up();
-      const apres = await attendrePartie(page, (p) => p.objets.meteorite === 0);
+      await fairePasser(page, 1);
+      const apres = (await lirePartie(page))!;
+      expect(apres.objets.meteorite).toBe(0);
       expect(apres.astres.some(({ id }) => id === haut.id)).toBe(false);
-    }));
+    }, true));
 }
 
 test.concurrent('au clavier, prendre un objet désigne aussitôt une cible',
@@ -272,33 +275,35 @@ test.concurrent('au clavier, prendre un objet désigne aussitôt une cible',
 test.concurrent('une pause pendant le vol de la météorite la suspend vraiment',
   avec(POSEE, MOYEN, async ({ page }, expect) => {
     await jouerOuReprendre(page);
-    await page.waitForTimeout(250);
+    await fairePasser(page, 0.25);
     await page.keyboard.press('1');
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(120);
+    await fairePasser(page, 0.12);
     await page.keyboard.press('Escape');
-    const image = () => page.evaluate(() => new Promise<string>((rendre) => {
-      requestAnimationFrame(() => requestAnimationFrame(() => rendre(document.querySelector('canvas')!.toDataURL())));
-    }));
+    const image = async () => {
+      await fairePasser(page, 1 / 60);
+      return page.evaluate(() => document.querySelector('canvas')!.toDataURL());
+    };
     const debut = await image();
-    await page.waitForTimeout(700);
+    await fairePasser(page, 0.7);
     expect(await image()).toBe(debut);
     expect((await lirePartie(page))!.objets.meteorite).toBe(1);
     await page.keyboard.press('Escape');
-    await attendrePartie(page, (p) => p.objets.meteorite === 0);
-  }));
+    await fairePasser(page, 0.7);
+    expect((await lirePartie(page))!.objets.meteorite).toBe(0);
+  }, true));
 
 test.concurrent('redemander une onde pendant l’onde n’en coûte pas une seconde, et le jeu le dit',
   avec({ ...POSEE, objets: { meteorite: 1, etoile: 1, onde: 2 } }, MOYEN, async ({ page }, expect) => {
     await jouerOuReprendre(page);
-    await page.waitForTimeout(250);
+    await fairePasser(page, 0.25);
     await page.keyboard.press('3');
-    await page.waitForTimeout(300);
+    await fairePasser(page, 0.3);
     await page.keyboard.press('3');
-    await expect.poll(() => page.locator('.bandeau').innerText()).toContain('secoue déjà');
-    await page.waitForTimeout(400);
+    expect(await page.locator('.bandeau').innerText()).toContain('secoue déjà');
+    await fairePasser(page, 1.2);
     expect((await lirePartie(page))!.objets.onde).toBe(1);
-  }));
+  }, true));
 
 /** Ouvre une seconde fenêtre du jeu, qui prend la main sur la partie. */
 async function reprendreDansUneAutre(jeu: Jeu): Promise<Page> {
