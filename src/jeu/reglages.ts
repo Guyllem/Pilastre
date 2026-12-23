@@ -6,7 +6,7 @@ export interface Reglages {
   animationsReduites: boolean | null;
 }
 
-export const REGLAGES_PAR_DEFAUT: Reglages = { musique: 0.5, effets: 0.7, animationsReduites: null };
+export const REGLAGES_PAR_DEFAUT: Reglages = { musique: 0.6, effets: 0.8, animationsReduites: null };
 
 /** Relit des réglages venus du disque ; chaque valeur abîmée retombe sur sa valeur par défaut. */
 export function lireReglages(v: unknown): Reglages {

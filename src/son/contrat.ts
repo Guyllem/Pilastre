@@ -1,4 +1,11 @@
+import { DELAI_DEFLAGRATION } from '../jeu/constantes.ts';
 import type { Niveau } from '../jeu/niveaux.ts';
+
+/**
+ * Élan des effets qui s'annoncent : secondes entre l'appel et le temps fort. Pour que choc et image
+ * tombent ensemble, on les demande d'autant plus tôt.
+ */
+export const ELANS = { meteorite: 0.12, etoile: 0.39, supernova: DELAI_DEFLAGRATION } as const;
 
 /** Tout ce que le jeu peut faire entendre, en dehors de la musique. */
 export type EffetSonore =
@@ -9,9 +16,9 @@ export type EffetSonore =
   /** Deux astres deviennent un astre de `niveau` ; `chaine` compte les fusions enchaînées (1, 2…). */
   | { type: 'fusion'; niveau: Niveau; chaine: number }
   | { type: 'supernova' }
-  /** La météorite percute sa cible. */
+  /** La météorite arrive sur sa cible. */
   | { type: 'meteorite' }
-  /** L'étoile filante touche sa cible, qui devient un astre de `niveau`. */
+  /** L'étoile filante arrive sur sa cible, qui devient un astre de `niveau`. */
   | { type: 'etoile'; niveau: Niveau }
   /** Début de l'onde gravitationnelle (elle dure environ 1,6 s). */
   | { type: 'onde' }
