@@ -127,6 +127,17 @@ test.concurrent('passer d’un palier au suivant ne fait pas bouger les boutons 
   for (const [cle, mesures] of hauteurs) expect(new Set(mesures).size, `${cle} : ${mesures}`).toBe(1);
 });
 
+test.concurrent('la touche de chaque objet s’affiche sur son bouton, même dans une colonne étroite', async ({ expect }) => {
+  const jeu = await ouvrir({ donnees: DONNEES });
+  await jouerOuReprendre(jeu.page);
+  for (const [largeur, hauteur] of [[1920, 950], [1366, 640], [1024, 700], [900, 560], [840, 740], [800, 480], [640, 480]] as const) {
+    await jeu.page.setViewportSize({ width: largeur, height: hauteur });
+    const visibles = await jeu.page.locator('.objet kbd').evaluateAll((touches) => touches.map((t) => t.getBoundingClientRect().width > 0));
+    expect(visibles, `${largeur} × ${hauteur}`).toEqual([true, true, true]);
+  }
+  await jeu.fermer();
+});
+
 test.concurrent('une partie neuve n’éclaire aucun astre dans l’ordre des fusions', async ({ expect }) => {
   const jeu = await ouvrir({ donnees: { ...DONNEES, 'pilastre.partie': auBordDeLaDefaite({ score: 12480 }) } });
   const { page } = jeu;

@@ -645,13 +645,13 @@ kbd {
   }
 }
 
-/* Colonne étroite : le nom passe sous l'icône, et la touche n'a plus sa place. */
+/* Colonne étroite : le nom passe sous l'icône. */
 @container (max-width: 267px) {
   .objet {
-    grid-template: auto auto / 40px 1fr;
+    grid-template: auto auto / 40px 1fr auto;
     grid-template-areas:
-      'icone allumettes'
-      'nom nom';
+      'icone allumettes touche'
+      'nom nom nom';
     gap: 2px 10px;
     padding: 6px 8px 8px;
   }
@@ -663,10 +663,6 @@ kbd {
 
   .objet-nom {
     font-size: clamp(0.8125rem, 8.6cqi, 0.9375rem);
-  }
-
-  .objet kbd {
-    display: none;
   }
 }
 
@@ -1311,7 +1307,7 @@ input[role='switch']:checked::before {
 
   @container (max-width: 267px) {
     .objet {
-      grid-template-columns: 28px 1fr;
+      grid-template-columns: 28px 1fr auto;
       gap: 1px 10px;
       padding: 3px 8px 5px;
     }
