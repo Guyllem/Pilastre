@@ -24,9 +24,12 @@ const auFond = (niveau: Niveau, x: number): Pose => [niveau, x, HAUTEUR - fiche(
 /** Quatre astres différents, bien séparés, posés au fond. */
 export const QUATRE_ASTRES: readonly Pose[] = [auFond(4, 1.2), auFond(6, 3.8), auFond(3, 6.2), auFond(5, 8.6)];
 
-/** Partie dont un astre dépasse de la boîte depuis 1,9 seconde : la défaite est imminente. */
+/**
+ * Partie dont un astre dépasse de la boîte depuis 1,9 seconde : la défaite est imminente. Deux Plutons
+ * qui se touchent apportent aussitôt le point qui manque pour regagner un objet.
+ */
 export function auBordDeLaDefaite(reste: Partial<SauvegardePartie> = {}): SauvegardePartie {
-  const partie = situation([auFond(10, 2.6), auFond(9, 7.8), [6, 5.2, 0.6]], { score: 554, ...reste });
+  const partie = situation([auFond(10, 2.6), auFond(9, 7.8), [6, 5.2, 0.6], auFond(1, 4.9), auFond(1, 5.64)], { score: 249, ...reste });
   partie.astres[2]!.dehors = 1.9;
   partie.bilan.plusGrand = 10;
   return partie;

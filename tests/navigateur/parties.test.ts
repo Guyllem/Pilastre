@@ -84,6 +84,7 @@ test.concurrent('marteler Espace au moment de la défaite ne relance pas la part
     await page.keyboard.press('Space');
     await page.waitForTimeout(30);
   }
+  expect(await page.locator('.bandeau.visible').count(), 'annonces encore affichées après la fin').toBe(0);
   await page.keyboard.press('Space');
   await page.waitForTimeout(100);
   await page.keyboard.press('Enter');

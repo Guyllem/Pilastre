@@ -126,8 +126,7 @@ export class EcranPartie {
   montrer(partie: Partie, record: number): void {
     this.#affiche = { score: partie.score, cible: partie.score };
     this.#plusGrand = 0;
-    this.#annonces = [];
-    this.#bandeau.classList.remove('visible');
+    this.#taireLesAnnonces();
     this.viser(null);
     this.rafraichir(partie, record);
     this.#ecrireLeScore();
@@ -139,6 +138,7 @@ export class EcranPartie {
     this.#record.textContent = record > 0 ? `Record : ${nombre(Math.max(record, partie.score))}` : 'Premier record à établir';
     this.#record.classList.toggle('battu', record > 0 && partie.score > record);
     for (const commande of this.#commandes) commande.inert = partie.finie;
+    if (partie.finie) this.#taireLesAnnonces();
     this.placeDuSuivant.setAttribute('aria-label', fiche(partie.suivant).nom);
 
     const atteint = partie.bilan.lachers > 0 ? partie.bilan.plusGrand : 0;
@@ -186,6 +186,11 @@ export class EcranPartie {
   /** Message en réponse à un geste du joueur : il passe devant tout le reste. */
   prevenir(texte: string): void {
     this.#annonces[0] = texte;
+    this.#montrerLAnnonce();
+  }
+
+  #taireLesAnnonces(): void {
+    this.#annonces = [];
     this.#montrerLAnnonce();
   }
 
