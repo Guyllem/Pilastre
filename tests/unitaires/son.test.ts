@@ -1114,18 +1114,20 @@ describe('moteur', () => {
     const { contexte, moteur } = await demarrer({ musique: 0, effets: 1 });
     moteur.jouer({ type: 'onde' });
     await vivre(contexte, 0.2);
-    const enCours = contexte.sources.size;
+    const enCours = contexte.noeuds.size;
     moteur.figer();
     await vi.advanceTimersByTimeAsync(500);
     moteur.reveiller();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(contexte.state, 'après un geste').toBe('suspended');
     moteur.suspendre();
     moteur.reprendre();
     await vi.advanceTimersByTimeAsync(500);
-    expect(contexte.state).toBe('suspended');
+    expect(contexte.state, 'au retour de la fenêtre').toBe('suspended');
     moteur.degeler(true);
     await vi.advanceTimersByTimeAsync(0);
     expect(contexte.state).toBe('running');
-    expect(contexte.sources.size).toBe(enCours);
+    expect(contexte.noeuds.size).toBe(enCours);
   });
 
   it('dégelé sans suite, il oublie les bruits en cours et ceux qui allaient venir', async () => {
