@@ -28,12 +28,16 @@ const CHUTES: readonly (readonly [niveau: Niveau, place: number])[] = [
 export class SceneAccueil {
   readonly #dessin: DessinAstres;
   #zone: Zone = { x: 0, y: 0, largeur: 0, hauteur: 0 };
+  /** Taille de la case pour laquelle la pile actuelle a été formée. */
+  #formee = { largeur: 0, hauteur: 0 };
   #echelle = 1;
   #monde = new Monde();
   #vies = new Map<number, VieAstre>();
   #retard = 0;
   #pointeur: { x: number; y: number } | null = null;
   #surLaPile = false;
+  /** Vrai si le pointeur a bougé depuis la dernière image. */
+  #pointeurBouge = false;
   #temps = 0;
 
   constructor(dessin: DessinAstres) {
@@ -42,8 +46,8 @@ export class SceneAccueil {
 
   /** Place la pile dans sa case. Si la case change de taille, la pile est reformée, déjà posée. */
   placer(zone: Zone): void {
-    const { largeur, hauteur } = this.#zone;
     this.#zone = zone;
+    const { largeur, hauteur } = this.#formee;
     if (Math.abs(largeur - zone.largeur) > 1 || Math.abs(hauteur - zone.hauteur) > 1) this.empiler(false);
   }
 
@@ -51,6 +55,7 @@ export class SceneAccueil {
   empiler(chute: boolean): void {
     const { largeur, hauteur } = this.#zone;
     if (largeur < 10 || hauteur < 10) return;
+    this.#formee = { largeur, hauteur };
     const parSurface = Math.sqrt((REMPLISSAGE * largeur * hauteur) / SURFACE_DE_LA_PILE);
     this.#echelle = Math.min(parSurface, largeur / 7.4);
     const l = largeur / this.#echelle;
@@ -62,20 +67,21 @@ export class SceneAccueil {
       const { rayon } = fiche(niveau);
       y -= rayon * 1.7;
       const x = rayon + (l - 2 * rayon) * place;
-      const id = i + 1;
       this.#monde.ajouter({
-        id, niveau, x, y, angle: (i % 2 ? 1 : -1) * 0.6, vx: 0, vy: 0, va: 0, age: 0, grace: 0, dehors: 0, chaine: 0, dort: false,
+        id: i + 1, niveau, x, y, angle: 0, vx: 0, vy: 0, va: 0, age: 0, grace: 0, dehors: 0, chaine: 0, dort: false,
       });
-      this.#vies.set(id, new VieAstre({ niveau, graine: id * 31, visagePour: this.#dessin.visagePour }));
     });
-    if (chute) return;
-    for (let i = 0; i < 6 / PAS; i++) this.#monde.avancer(PAS);
+    if (!chute) for (let i = 0; i < 6 / PAS; i++) this.#monde.avancer(PAS);
+    for (const { id, niveau, angle } of this.#monde.astres) {
+      this.#vies.set(id, new VieAstre({ niveau, angle, graine: id * 31, visagePour: this.#dessin.visagePour }));
+    }
   }
 
   /** Le pointeur, en pixels de la fenêtre, ou `null` s'il est sorti. `surLaPile` : rien ne la recouvre à cet endroit. */
   suivre(pointeur: { x: number; y: number } | null, surLaPile = false): void {
     this.#pointeur = pointeur;
     this.#surLaPile = surLaPile;
+    this.#pointeurBouge = pointeur !== null;
   }
 
   /** Astre survolé, et point de la case où écrire son nom : sous le menton, pour ne jamais cacher le visage. */
@@ -115,14 +121,16 @@ export class SceneAccueil {
       const distance = cible ? Math.hypot(cible.x, cible.y) || 1 : 1;
       const force = Math.min(1, distance / 2) * 0.95;
       this.#vies.get(astre.id)?.avancer(dt, {
-        angle: astre.angle,
+        angle: astre.apparence(this.#retard / PAS).angle,
         vitesse: Math.hypot(astre.vx, astre.vy),
         regardX: cible ? (cible.x / distance) * force : Math.sin(this.#temps * 0.41 + astre.id) * 0.5,
         regardY: cible ? (cible.y / distance) * force : Math.sin(this.#temps * 0.29 + astre.id * 2) * 0.3,
         danger: 0,
         proche: false,
+        attentif: this.#pointeurBouge,
       });
     }
+    this.#pointeurBouge = false;
   }
 
   /** Dessine la pile, limitée à sa case ; `ctx` est dans le repère des pixels CSS. */

@@ -1,8 +1,9 @@
 import { Hasard } from '../jeu/hasard.ts';
 import type { Niveau } from '../jeu/niveaux.ts';
 import type { DessinAstres, Expression, PoseAstre, Visage } from './astres/contrat.ts';
-import { borner } from './courbes.ts';
+import { borner, parPetitsPas } from './courbes.ts';
 import { manieDe } from './manies.ts';
+import { mouvement } from './mouvement.ts';
 
 /** Ce qu'un astre perçoit de la partie à un instant donné. */
 export interface Perception {
@@ -17,16 +18,18 @@ export interface Perception {
   danger: number;
   /** Il est tout près de la limite. */
   proche: boolean;
+  /** Quelque chose bouge autour de lui : il ne s'assoupit pas. */
+  attentif: boolean;
 }
 
 interface Options {
   niveau: Niveau;
   visagePour: DessinAstres['visagePour'];
   graine: number;
+  /** Angle actuel de son corps physique. */
   angle?: number;
   /** Vrai s'il vient de naître d'une fusion : ses encres arrivent séparées puis se calent. */
   naissance?: boolean;
-  animationsReduites?: boolean;
 }
 
 const DUREE_NAISSANCE = 0.42;
@@ -55,7 +58,6 @@ export class VieAstre {
   readonly #visagePour: DessinAstres['visagePour'];
   readonly #hasard: Hasard;
   readonly #inclinaison: number;
-  readonly #reduites: boolean;
   #visage: Visage;
   #temps: number;
   #humeur: Expression | null = null;
@@ -65,7 +67,8 @@ export class VieAstre {
   #clin = 0;
   #prochainClin: number;
   #angle: number;
-  #decalage = 0;
+  /** Écart entre l'angle du corps et celui du visage, que l'astre ajuste pour rester droit. */
+  #decalage: number;
   #elan = 0;
   #repos = 0;
   #regardX = 0;
@@ -77,17 +80,17 @@ export class VieAstre {
   /** Direction du dernier choc, dans laquelle le corps s'écrase. */
   axeEcrasement = 0;
 
-  constructor({ niveau, visagePour, graine, angle = 0, naissance = false, animationsReduites = false }: Options) {
+  constructor({ niveau, visagePour, graine, angle = 0, naissance = false }: Options) {
     this.niveau = niveau;
     this.#visagePour = visagePour;
     this.#hasard = new Hasard(graine * 2654435761);
     this.#inclinaison = (this.#hasard.reel() - 0.5) * 0.34;
-    this.#reduites = animationsReduites;
     this.#visage = visagePour(niveau, 'calme');
     this.#temps = this.#hasard.reel() * 10;
     this.#prochainClin = 0.6 + this.#hasard.reel() * 4;
     this.#angle = angle;
-    this.#naissance = naissance && !animationsReduites ? 0 : 1;
+    this.#decalage = tour(this.#inclinaison - angle);
+    this.#naissance = naissance && !mouvement.reduit ? 0 : 1;
   }
 
   /** Écrasement en cours, de l'ordre de ±0,15 ; positif quand le corps est aplati. */
@@ -114,7 +117,7 @@ export class VieAstre {
   heurter(force: number, axe: number): void {
     this.#ennui = 0;
     if (force > CHOC_GRIMACANT) this.ressentir('choc', 0.16 + force * 0.25);
-    if (this.#reduites) return;
+    if (mouvement.reduit) return;
     this.axeEcrasement = axe;
     this.#vitesseEcrasement += force * 5.2;
   }
@@ -126,9 +129,10 @@ export class VieAstre {
 
   avancer(dt: number, perception: Perception): void {
     this.#temps += dt;
-    this.#naissance = Math.min(1, this.#naissance + dt / DUREE_NAISSANCE);
+    this.#naissance = mouvement.reduit ? 1 : Math.min(1, this.#naissance + dt / DUREE_NAISSANCE);
     this.#humeurRestante -= dt;
-    this.#ennui = perception.vitesse > VITESSE_DE_REPOS || perception.danger > 0 ? 0 : this.#ennui + dt;
+    const occupe = perception.attentif || perception.vitesse > VITESSE_DE_REPOS || perception.danger > 0;
+    this.#ennui = occupe ? 0 : this.#ennui + dt;
 
     const expression = this.#expression(perception);
     const cible = this.#visagePour(this.niveau, expression);
@@ -191,10 +195,16 @@ export class VieAstre {
   }
 
   #rebondir(dt: number): void {
-    if (this.#reduites) return;
-    const acceleration = -RAIDEUR * this.#ecrasement - AMORTI * this.#vitesseEcrasement;
-    this.#vitesseEcrasement += acceleration * dt;
-    this.#ecrasement = borner(this.#ecrasement + this.#vitesseEcrasement * dt, -0.16, 0.2);
+    if (mouvement.reduit) {
+      this.#ecrasement = 0;
+      this.#vitesseEcrasement = 0;
+      return;
+    }
+    parPetitsPas(dt, (pas) => {
+      const acceleration = -RAIDEUR * this.#ecrasement - AMORTI * this.#vitesseEcrasement;
+      this.#vitesseEcrasement += acceleration * pas;
+      this.#ecrasement = borner(this.#ecrasement + this.#vitesseEcrasement * pas, -0.16, 0.2);
+    });
   }
 
   /** Suit la rotation physique tant qu'il roule, puis ramène doucement le visage à l'endroit. */
@@ -213,8 +223,7 @@ export class VieAstre {
 
   /** Posé, calme et sans rien à regarder, il se laisse aller à sa manie ; sinon il l'oublie aussitôt. */
   #seDetendre(dt: number, expression: Expression): void {
-    if (this.#reduites) return;
-    const pose = expression === 'calme' && this.#repos >= REPOS_AVANT_REDRESSEMENT;
+    const pose = !mouvement.reduit && expression === 'calme' && this.#repos >= REPOS_AVANT_REDRESSEMENT;
     const cible = pose ? 1 - Math.min(1, Math.hypot(this.#regardX, this.#regardY)) : 0;
     const vitesse = cible > this.#tranquillite ? DETENTE : ATTENTION;
     this.#tranquillite += (cible - this.#tranquillite) * (1 - Math.exp(-dt * vitesse));

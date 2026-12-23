@@ -24,6 +24,7 @@ export class Vignette {
     this.#niveau = niveau;
     this.#vie = this.#naitre(graine);
     this.element.className = 'vignette';
+    this.element.dataset.niveau = String(niveau);
     this.element.setAttribute('aria-hidden', 'true');
     this.element.append(this.#canvas);
     this.#mesure = new ResizeObserver(() => {
@@ -41,6 +42,7 @@ export class Vignette {
   changer(niveau: Niveau): void {
     if (niveau === this.#niveau) return;
     this.#niveau = niveau;
+    this.element.dataset.niveau = String(niveau);
     this.#vie = this.#naitre(niveau * 13);
     this.avancer(0);
   }
@@ -50,7 +52,7 @@ export class Vignette {
   }
 
   avancer(dt: number, regardX = 0, regardY = 0): void {
-    this.#vie.avancer(dt, { angle: 0, vitesse: 0, regardX, regardY, danger: 0, proche: false });
+    this.#vie.avancer(dt, { angle: 0, vitesse: 0, regardX, regardY, danger: 0, proche: false, attentif: true });
     this.#dessiner();
   }
 
@@ -65,10 +67,12 @@ export class Vignette {
   #dessiner(): void {
     if (this.#taille < 2) return;
     const dpr = Math.min(2, window.devicePixelRatio);
-    const cote = Math.ceil(this.#taille * DEBORD);
-    if (this.#canvas.width !== Math.round(cote * dpr)) {
-      this.#canvas.width = this.#canvas.height = Math.round(cote * dpr);
+    const pixels = 2 * Math.ceil((this.#taille * DEBORD * dpr) / 2);
+    const cote = pixels / dpr;
+    if (this.#canvas.width !== pixels) {
+      this.#canvas.width = this.#canvas.height = pixels;
       this.#canvas.style.width = this.#canvas.style.height = `${cote}px`;
+      this.#canvas.style.margin = `${-cote / 2}px`;
     }
     const ctx = this.#canvas.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

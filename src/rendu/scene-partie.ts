@@ -1,5 +1,5 @@
 import { pointDeChute } from '../jeu/chute.ts';
-import { DELAI_DEFLAGRATION, DUREE_ONDE, HAUTEUR, LARGEUR, Y_LACHER } from '../jeu/constantes.ts';
+import { DELAI_DEFLAGRATION, DUREE_ONDE, HAUTEUR, LARGEUR, PAS, Y_LACHER } from '../jeu/constantes.ts';
 import type { Evenement } from '../jeu/evenements.ts';
 import type { AstreEnJeu } from '../jeu/monde.ts';
 import { NIVEAU_MAX, POINTS_SUPERNOVA, fiche, type Niveau } from '../jeu/niveaux.ts';
@@ -8,7 +8,7 @@ import type { Partie } from '../jeu/partie.ts';
 import type { DessinAstres } from './astres/contrat.ts';
 import { Boite } from './boite.ts';
 import { Cadre, type Zone } from './cadre.ts';
-import { accelerer, freiner, melanger, portion } from './courbes.ts';
+import { accelerer, borner, freiner, melanger, portion } from './courbes.ts';
 import {
   ENCRES_DES_ASTRES,
   Effets,
@@ -23,6 +23,7 @@ import {
 } from './effets.ts';
 import { ENCRES } from './encres.ts';
 import { Gouttes } from './gouttes.ts';
+import { mouvement } from './mouvement.ts';
 import { Satellite } from './satellite.ts';
 import { VieAstre, type Perception } from './vie.ts';
 
@@ -41,6 +42,8 @@ interface Fantome {
 
 const DUREE_FANTOME = 0.11;
 const DUREE_TRANSFERT = 0.34;
+/** Avancement du transfert à partir duquel les bras du satellite se referment sur l'astre qui arrive. */
+const PRISE = 0.7;
 const RAYON_SUIVANT_MAX = 46;
 /** En dessous, en pixels, un astre qui apparaît ou s'éloigne ne se voit plus : on ne le dessine pas. */
 const RAYON_VISIBLE = 3;
@@ -65,7 +68,6 @@ export class ScenePartie {
   #tenu: VieAstre | null = null;
   #suivant: VieAstre | null = null;
   #ageDuSuivant = 1;
-  #transfert = 1;
   /** Éloignement du satellite pendant la visée d'un objet : 0 au premier plan, 1 hors de vue. */
   #retrait = 0;
   #fantomes: Fantome[] = [];
@@ -79,8 +81,6 @@ export class ScenePartie {
   #sommeil: number | null = null;
   #endormis = new Set<number>();
 
-  /** Coupe les mouvements décoratifs : secousses, écrasements, encres séparées. */
-  animationsReduites = false;
   /** Objet qui attend une cible, et astre actuellement désigné. */
   visee: Visee | null = null;
   cible: number | null = null;
@@ -110,7 +110,6 @@ export class ScenePartie {
     this.#endormis.clear();
     this.#secousse = 0;
     this.#chaleur = partie.proximite;
-    this.#transfert = 1;
     this.#retrait = 0;
     this.#ageDuSuivant = 1;
     this.visee = null;
@@ -159,27 +158,28 @@ export class ScenePartie {
     for (const evenement of evenements) this.#reagirA(evenement);
   }
 
-  avancer(dt: number): void {
+  /** Fait vivre la scène. `dtDuJeu` est nul quand la partie est figée, le temps d'utiliser un objet. */
+  avancer(dt: number, dtDuJeu = dt): void {
     const partie = this.#partie;
     if (!partie) return;
     this.#temps += dt;
     this.#secousse *= Math.exp(-dt * 7);
-    this.#transfert = Math.min(1, this.#transfert + dt / DUREE_TRANSFERT);
     this.#ageDuSuivant = Math.min(1, this.#ageDuSuivant + dt / 0.3);
     const retrait = this.visee ? 1 : 0;
-    this.#retrait += (retrait - this.#retrait) * (this.animationsReduites ? 1 : 1 - Math.exp(-dt * 13));
+    this.#retrait += (retrait - this.#retrait) * (mouvement.reduit ? 1 : 1 - Math.exp(-dt * 13));
     this.#chaleur += (partie.proximite - this.#chaleur) * (1 - Math.exp(-dt * 6));
     this.#danger = partie.danger;
-    this.#effets.avancer(dt);
-    this.#effetsDeFond.avancer(dt);
+    this.#effets.avancer(dt, dtDuJeu);
+    this.#effetsDeFond.avancer(dt, dtDuJeu);
     this.#gouttes.avancer(dt);
     for (const fantome of this.#fantomes) fantome.age += dt;
     this.#fantomes = this.#fantomes.filter((fantome) => fantome.age < DUREE_FANTOME);
 
     this.#suivreLAttention(dt, partie);
     this.#faireVivre(dt, partie);
-    this.#satellite.avancer(dt, partie.visee, this.#tenu && partie.courant ? fiche(partie.courant).rayon : null);
-    if (this.#danger > 0 && !this.animationsReduites) this.#cracher(dt);
+    const enMain = this.#transfert(partie) > PRISE ? fiche(partie.courant ?? partie.suivant).rayon : null;
+    this.#satellite.avancer(dt, partie.visee, enMain);
+    if (this.#danger > 0 && !mouvement.reduit) this.#cracher(dt);
     if (this.#sommeil !== null) this.#endormirPeuAPeu(dt, partie);
   }
 
@@ -189,10 +189,12 @@ export class ScenePartie {
     if (!partie) return;
     const { echelle, ox, oy } = this.#cadre;
     const fraction = partie.finie ? 1 : partie.fraction;
-    const onde = this.animationsReduites ? { x: 0, y: 0 } : deplacementOnde(partie.onde > 0 ? DUREE_ONDE - partie.onde : 0);
+    const onde = mouvement.reduit ? { x: 0, y: 0 } : deplacementOnde(partie.onde > 0 ? DUREE_ONDE - partie.onde : 0);
     const tremble = this.#secousse * echelle;
-    const dx = ox + onde.x * echelle + Math.sin(this.#temps * 71) * tremble;
-    const dy = oy + onde.y * echelle + Math.sin(this.#temps * 57 + 1) * tremble;
+    const densite = ctx.getTransform().a;
+    const caler = (valeur: number) => Math.round(valeur * densite) / densite;
+    const dx = caler(ox) + onde.x * echelle + Math.sin(this.#temps * 71) * tremble;
+    const dy = caler(oy) + onde.y * echelle + Math.sin(this.#temps * 57 + 1) * tremble;
     const dansLeMonde = (dessiner: () => void) => {
       ctx.save();
       ctx.translate(dx, dy);
@@ -203,8 +205,7 @@ export class ScenePartie {
 
     ctx.save();
     dansLeMonde(() => {
-      const nettete = ctx.getTransform().a;
-      this.#boite.dessiner(ctx, nettete, this.#chaleur, this.#danger, this.#temps);
+      this.#boite.dessiner(ctx, this.#chaleur, this.#danger, this.#temps);
       this.#effetsDeFond.dessiner(ctx);
       if (!partie.finie && !this.visee && partie.courant !== null) this.#dessinerLaVisee(ctx, partie, partie.courant);
     });
@@ -227,7 +228,7 @@ export class ScenePartie {
     }
     for (const v of visibles) this.#dessinerUnAstre(ctx, v.vie, v.x, v.y, v.rayon, 'corps');
     if (tenu) this.#dessinerUnAstre(ctx, tenu.vie, tenu.x, tenu.y, tenu.rayon, 'corps');
-    this.#dessinerLeSuivant(ctx);
+    if (tenu?.vie !== this.#suivant) this.#dessinerLeSuivant(ctx);
 
     dansLeMonde(() => {
       if (!partie.finie && this.#retrait < 0.97) this.#satellite.dessiner(ctx, Y_LACHER, this.#temps, 1 - this.#retrait);
@@ -245,7 +246,6 @@ export class ScenePartie {
       angle,
       naissance,
       visagePour: this.#dessin.visagePour,
-      animationsReduites: this.animationsReduites,
     });
   }
 
@@ -261,9 +261,8 @@ export class ScenePartie {
       }
       case 'pret':
         this.#tenu = this.#suivant ?? this.#animer(evenement.niveau, this.#temps * 1000);
-        this.#transfert = this.animationsReduites ? 1 : 0;
         this.#suivant = this.#animer(this.#partie!.suivant, 1 + Math.floor(this.#temps * 1000));
-        this.#ageDuSuivant = this.animationsReduites ? 1 : 0;
+        this.#ageDuSuivant = mouvement.reduit ? 1 : 0;
         break;
       case 'impact':
         this.#reagirAuChoc(evenement);
@@ -280,7 +279,7 @@ export class ScenePartie {
       case 'supernova':
         this.#absorber(evenement.parents, evenement.x, evenement.y);
         this.#regarder(evenement.x, evenement.y, 2.5);
-        if (!this.animationsReduites) this.#effets.ajouter(effondrement(evenement.x, evenement.y));
+        if (!mouvement.reduit) this.#effets.ajouter(effondrement(evenement.x, evenement.y));
         for (const vie of this.#vies.values()) vie.ressentir('inquietude', DELAI_DEFLAGRATION);
         break;
       case 'deflagration':
@@ -290,7 +289,7 @@ export class ScenePartie {
         this.#vies.delete(evenement.id);
         this.#regarder(evenement.x, evenement.y, 0.9);
         this.#secouer(0.09);
-        this.#gouttes.projeter({
+        this.#eclabousser({
           x: evenement.x,
           y: evenement.y,
           nombre: 16 + evenement.niveau * 4,
@@ -318,19 +317,22 @@ export class ScenePartie {
     const axe = Math.atan2(y - astre.y, x - astre.x);
     this.#vies.get(id)?.heurter(force, axe);
     if (autre !== null) this.#vies.get(autre)?.heurter(force * 0.7, axe);
-    if (force > 0.35 && !this.animationsReduites) {
-      this.#gouttes.projeter({
-        x,
-        y,
-        nombre: Math.round(force * 6),
-        encres: ENCRES_DES_ASTRES[astre.niveau],
-        vitesse: force * 4,
-        taille: 0.05 + force * 0.03,
-        direction: axe + Math.PI,
-        ouverture: 2.4,
-        duree: 0.4,
-      });
-    }
+    if (force <= 0.35) return;
+    this.#eclabousser({
+      x,
+      y,
+      nombre: Math.round(force * 6),
+      encres: ENCRES_DES_ASTRES[astre.niveau],
+      vitesse: force * 4,
+      taille: 0.05 + force * 0.03,
+      direction: axe + Math.PI,
+      ouverture: 2.4,
+      duree: 0.4,
+    });
+  }
+
+  #eclabousser(gouttes: Parameters<Gouttes['projeter']>[0]): void {
+    if (!mouvement.reduit) this.#gouttes.projeter(gouttes);
   }
 
   /** Les deux parents se précipitent l'un vers l'autre avant de disparaître. */
@@ -339,7 +341,7 @@ export class ScenePartie {
       const vie = this.#vies.get(id);
       const derniere = this.#dernieresPositions.get(id);
       this.#vies.delete(id);
-      if (!vie || !derniere || this.animationsReduites) continue;
+      if (!vie || !derniere || mouvement.reduit) continue;
       vie.ressentir('joie', 1);
       this.#fantomes.push({ vie, ...derniere, versX, versY, age: 0 });
     }
@@ -355,8 +357,7 @@ export class ScenePartie {
     this.#regarder(x, y, 0.5 + ampleur * 0.7);
     this.#effets.ajouter(anneauDeTrame(x, y, rayon, ENCRES_DES_ASTRES[niveau][0]!, ampleur));
     if (niveau >= 7) this.#secouer((niveau - 6) * 0.022);
-    if (this.animationsReduites) return;
-    this.#gouttes.projeter({
+    this.#eclabousser({
       x,
       y,
       nombre: 6 + Math.round(niveau * 3.4),
@@ -383,26 +384,24 @@ export class ScenePartie {
 
   #exploser(x: number, y: number): void {
     this.#secouer(0.24);
-    if (!this.animationsReduites) {
-      this.#effets.ajouter(supernova(x, y));
-      this.#gouttes.projeter({
-        x,
-        y,
-        nombre: 110,
-        encres: ['jaune', 'orange', 'vermillon', 'papier'],
-        vitesse: 21,
-        taille: 0.24,
-        depart: 1.5,
-        duree: 1.6,
-      });
-    }
+    if (!mouvement.reduit) this.#effets.ajouter(supernova(x, y));
+    this.#eclabousser({
+      x,
+      y,
+      nombre: 110,
+      encres: ['jaune', 'orange', 'vermillon', 'papier'],
+      vitesse: 21,
+      taille: 0.24,
+      depart: 1.5,
+      duree: 1.6,
+    });
     this.#effets.ajouter(anneauDeTrame(x, y, 3, 'jaune', 1));
     this.#effets.ajouter(pointsGagnes(x, y, POINTS_SUPERNOVA, 1.5));
     for (const vie of this.#vies.values()) vie.ressentir('surprise', 1.4);
   }
 
   #secouer(amplitude: number): void {
-    if (!this.animationsReduites) this.#secousse = Math.max(this.#secousse, amplitude);
+    if (!mouvement.reduit) this.#secousse = Math.max(this.#secousse, amplitude);
   }
 
   #regarder(x: number, y: number, duree: number): void {
@@ -431,19 +430,20 @@ export class ScenePartie {
       if (!vie) continue;
       const { x, y } = this.#regardVers(astre.x, astre.y, astre.id, interet);
       const perception: Perception = {
-        angle: astre.angle,
+        angle: astre.apparence(partie.fraction).angle,
         vitesse: Math.hypot(astre.vx, astre.vy),
         regardX: x,
         regardY: y,
         danger: Math.min(1, astre.dehors / 2),
         proche: astre.grace <= 0 && astre.y - astre.rayon < 0.45,
+        attentif: false,
       };
       if (this.visee && this.cible === astre.id) {
         vie.ressentir(this.visee === 'meteorite' ? 'inquietude' : 'joie', 0.1);
       }
       vie.avancer(dt, perception);
     }
-    const calme = { angle: 0, vitesse: 0, danger: 0, proche: false };
+    const calme = { angle: 0, vitesse: 0, danger: 0, proche: false, attentif: this.#immobile < 1 };
     const penche = Math.sin(this.#temps * 0.9) * 0.3;
     this.#tenu?.avancer(dt, { ...calme, regardX: penche, regardY: 0.7 });
     this.#suivant?.avancer(dt, { ...calme, regardX: penche, regardY: Math.cos(this.#temps * 0.7) * 0.25 });
@@ -486,7 +486,7 @@ export class ScenePartie {
       if (astre.y < front || this.#endormis.has(astre.id)) continue;
       this.#endormis.add(astre.id);
       this.#vies.get(astre.id)?.endormir();
-      if (!this.animationsReduites && (astre.niveau >= 5 || astre.id % 4 === 0)) {
+      if (!mouvement.reduit && (astre.niveau >= 5 || astre.id % 4 === 0)) {
         this.#effets.ajouter(
           ronflement(astre.x + astre.rayon * 0.5, astre.y - astre.rayon * 0.5, 0.35 + astre.niveau * 0.05),
         );
@@ -494,34 +494,50 @@ export class ScenePartie {
     }
   }
 
-  /** Position à l'écran de l'astre tenu, qui arrive de l'emplacement « Ensuite ». */
+  /** Avancement (0 à 1) de l'astre suivant vers le satellite : il arrive juste à temps pour être lâché. */
+  #transfert(partie: Partie): number {
+    if (partie.courant !== null) return 1;
+    if (partie.finie || mouvement.reduit) return 0;
+    return 1 - borner((partie.attente - partie.fraction * PAS) / DUREE_TRANSFERT, 0, 1);
+  }
+
+  /** Astre tenu par le satellite, ou déjà en route vers lui depuis l'emplacement « Ensuite ». */
   #placerLeTenu(partie: Partie, dx: number, dy: number) {
-    if (!this.#tenu || partie.courant === null || partie.finie || this.#retrait > 0.97) return null;
+    if (partie.finie) return null;
     const { echelle } = this.#cadre;
-    const rayon = fiche(partie.courant).rayon * echelle * (1 - this.#retrait);
+    const rayon = fiche(partie.courant ?? partie.suivant).rayon * echelle;
     const arrivee = { x: dx + this.#satellite.x * echelle, y: dy + Y_LACHER * echelle };
-    const depart = this.#centreDuSuivant();
-    if (this.#transfert >= 1 || !depart) return { vie: this.#tenu, ...arrivee, rayon };
-    const t = freiner(this.#transfert);
+    if (partie.courant !== null) {
+      if (!this.#tenu || this.#retrait > 0.97) return null;
+      return { vie: this.#tenu, ...arrivee, rayon: rayon * (1 - this.#retrait) };
+    }
+    const depart = this.#placeDuSuivant();
+    const t = freiner(this.#transfert(partie)) * (1 - this.#retrait);
+    if (!this.#suivant || !depart || t <= 0) return null;
     return {
-      vie: this.#tenu,
+      vie: this.#suivant,
       x: melanger(depart.x, arrivee.x, t),
       y: melanger(depart.y, arrivee.y, t) - Math.sin(t * Math.PI) * echelle * 0.9,
-      rayon: melanger(Math.min(rayon, RAYON_SUIVANT_MAX), rayon, t),
+      rayon: melanger(depart.rayon, rayon, t),
     };
   }
 
-  #centreDuSuivant(): { x: number; y: number } | null {
+  /** Centre et rayon, à l'écran, de l'astre montré dans l'emplacement « Ensuite ». */
+  #placeDuSuivant(): { x: number; y: number; rayon: number } | null {
     const zone = this.#zoneSuivant;
-    return zone && { x: zone.x + zone.largeur / 2, y: zone.y + zone.hauteur / 2 };
+    if (!zone || !this.#suivant) return null;
+    const place = Math.min(zone.largeur, zone.hauteur) / 2;
+    return {
+      x: zone.x + zone.largeur / 2,
+      y: zone.y + zone.hauteur / 2,
+      rayon: Math.min(fiche(this.#suivant.niveau).rayon * this.#cadre.echelle, RAYON_SUIVANT_MAX, place),
+    };
   }
 
   #dessinerLeSuivant(ctx: CanvasRenderingContext2D): void {
-    const centre = this.#centreDuSuivant();
-    if (!centre || !this.#suivant || !this.#zoneSuivant) return;
-    const place = Math.min(this.#zoneSuivant.largeur, this.#zoneSuivant.hauteur) / 2;
-    const rayon = Math.min(fiche(this.#suivant.niveau).rayon * this.#cadre.echelle, RAYON_SUIVANT_MAX, place);
-    this.#dessinerUnAstre(ctx, this.#suivant, centre.x, centre.y, rayon * freiner(this.#ageDuSuivant), 'corps');
+    const place = this.#placeDuSuivant();
+    if (!place || !this.#suivant) return;
+    this.#dessinerUnAstre(ctx, this.#suivant, place.x, place.y, place.rayon * freiner(this.#ageDuSuivant), 'corps');
   }
 
   #dessinerUnAstre(
@@ -578,6 +594,7 @@ export class ScenePartie {
     if (!astre) return;
     const interdit = this.visee === 'etoile' && !partie.peutEvoluer(astre.id);
     const r = astre.rayon + 0.2 + Math.sin(this.#temps * 6) * 0.035;
+    ctx.save();
     ctx.translate(astre.x, astre.y);
     ctx.rotate(this.#temps * 0.8);
     ctx.lineCap = 'round';
@@ -594,5 +611,6 @@ export class ScenePartie {
         ctx.stroke();
       }
     }
+    ctx.restore();
   }
 }

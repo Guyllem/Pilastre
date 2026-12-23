@@ -8,6 +8,7 @@ import type { Reglages } from './jeu/reglages.ts';
 import { Stockage } from './jeu/stockage.ts';
 import { dessin } from './rendu/astres/index.ts';
 import { imprimerLeCiel } from './rendu/ciel.ts';
+import { mouvement } from './rendu/mouvement.ts';
 import { SceneAccueil } from './rendu/scene-accueil.ts';
 import { ScenePartie, type Visee } from './rendu/scene-partie.ts';
 import { ELANS } from './son/contrat.ts';
@@ -173,11 +174,11 @@ export class Application {
       if (this.#utilisation) this.#avancerLUtilisation(dt, partie);
       else this.#avancerLaPartie(dt, partie);
     }
-    const pause = this.#dialogues.length > 0;
-    this.#jeu.avancer(pause ? 0 : dt);
+    const dtHorsPause = this.#dialogues.length > 0 ? 0 : dt;
+    this.#jeu.avancer(dtHorsPause);
     this.#fin.avancer(dt);
     this.#placerLaPartie();
-    this.#scenePartie.avancer(pause ? 0 : dt);
+    this.#scenePartie.avancer(dtHorsPause, this.#utilisation ? 0 : dtHorsPause);
     if (this.#avantFin !== null) {
       this.#avantFin -= dt;
       if (this.#avantFin <= 0) this.#montrerLaFin(partie);
@@ -624,7 +625,7 @@ export class Application {
   #appliquerLesReglages(): void {
     this.#son.reglerMusique(this.#reglages.musique);
     this.#son.reglerEffets(this.#reglages.effets);
-    this.#scenePartie.animationsReduites = this.#animationsReduites;
+    mouvement.reduit = this.#animationsReduites;
     document.documentElement.classList.toggle('animations-reduites', this.#animationsReduites);
   }
 
@@ -772,11 +773,11 @@ export class Application {
 
   /** Ajuste le canvas à la fenêtre et replace les scènes là où la page leur laisse de la place. */
   #mesurer(): void {
-    const dpr = densite();
-    const [largeur, hauteur] = [window.innerWidth, window.innerHeight];
-    if (this.#canvas.width !== Math.round(largeur * dpr) || this.#canvas.height !== Math.round(hauteur * dpr)) {
-      this.#canvas.width = Math.round(largeur * dpr);
-      this.#canvas.height = Math.round(hauteur * dpr);
+    const { width, height } = this.#canvas.getBoundingClientRect();
+    const [largeur, hauteur] = [Math.round(width * densite()), Math.round(height * densite())];
+    if (this.#canvas.width !== largeur || this.#canvas.height !== hauteur) {
+      this.#canvas.width = largeur;
+      this.#canvas.height = hauteur;
     }
     if (this.#ecran === 'accueil') this.#sceneAccueil.placer(zoneDe(this.#accueil.pile));
     if (this.#ecran === 'partie') this.#placerLaPartie();

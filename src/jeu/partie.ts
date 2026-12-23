@@ -144,6 +144,10 @@ export class Partie {
   get suivant(): Niveau {
     return this.#suivant;
   }
+  /** Temps, en secondes, avant que le satellite ne tienne l'astre suivant ; 0 quand il en a un en main. */
+  get attente(): number {
+    return this.#courant === null ? this.#attente : 0;
+  }
   get objets(): Readonly<Reserve> {
     return this.#objets;
   }
@@ -225,10 +229,10 @@ export class Partie {
   utiliserEtoile(id: number): boolean {
     const cible = this.#monde.trouver(id);
     if (!cible || !this.peutEvoluer(id) || !this.#depenser('etoile')) return false;
-    const { x, y, vx, vy, angle } = cible;
+    const { x, y, vx, vy } = cible;
     const niveau = (cible.niveau + 1) as Niveau;
     this.#monde.retirer(cible);
-    const astre = this.#creer({ niveau, x, y, vx, vy, angle });
+    const astre = this.#creer({ niveau, x, y, vx, vy });
     this.#evenements.push({ type: 'evolution', ancien: id, id: astre.id, niveau, x: astre.x, y: astre.y });
     return true;
   }

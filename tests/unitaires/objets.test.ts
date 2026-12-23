@@ -33,6 +33,12 @@ describe('les trois objets', () => {
     expect(deType(partie.prendreEvenements(), 'evolution')).toMatchObject([{ ancien: 1, niveau: 5 }]);
   });
 
+  test('l’astre évolué naît le visage droit, même si l’ancien avait roulé', () => {
+    const partie = partieAvec({ astres: [[4, 5, auFond(4), { angle: 2.9 }]] });
+    partie.utiliserEtoile(1);
+    expect(partie.astres[0]!.angle).toBe(0);
+  });
+
   test('un astre évolué peut fusionner avec un voisin devenu identique', () => {
     const partie = partieAvec({
       astres: [[4, 4, auFond(4)], [5, 4 + fiche(4).rayon + fiche(5).rayon, auFond(5)]],

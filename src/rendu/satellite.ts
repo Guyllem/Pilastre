@@ -1,4 +1,4 @@
-import { borner, melanger } from './courbes.ts';
+import { borner, melanger, parPetitsPas } from './courbes.ts';
 import { ENCRES } from './encres.ts';
 
 const CORPS = 0.4;
@@ -37,9 +37,11 @@ export class Satellite {
     const vitesse = dt > 0 ? (this.x - avant) / dt : 0;
     this.#vitesse += (borner(vitesse, -30, 30) - this.#vitesse) * (1 - Math.exp(-dt * 12));
 
-    const appel = -this.#vitesse * 0.028 - this.#antennes;
-    this.#antennesVitesse += (appel * 190 - this.#antennesVitesse * 13) * dt;
-    this.#antennes += this.#antennesVitesse * dt;
+    parPetitsPas(dt, (pas) => {
+      const appel = -this.#vitesse * 0.028 - this.#antennes;
+      this.#antennesVitesse += (appel * 190 - this.#antennesVitesse * 13) * pas;
+      this.#antennes += this.#antennesVitesse * pas;
+    });
 
     const ouvert = rayonTenu === null ? 1 : 0;
     this.#ouverture += (ouvert - this.#ouverture) * (1 - Math.exp(-dt * 15));

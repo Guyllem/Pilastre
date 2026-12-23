@@ -7,6 +7,8 @@ import { tracerTrame } from './trames.ts';
 /** Animation passagère, dessinée dans le repère du monde. */
 export interface Effet {
   readonly duree: number;
+  /** Vrai s'il annonce quelque chose que la partie prépare : il s'arrête avec elle pendant une visée. */
+  readonly suitLaPartie?: boolean;
   /** `t` va de 0 à 1 sur la durée de l'effet. */
   dessiner(ctx: CanvasRenderingContext2D, t: number): void;
 }
@@ -23,8 +25,9 @@ export class Effets {
     this.#enCours = [];
   }
 
-  avancer(dt: number): void {
-    for (const e of this.#enCours) e.age += dt;
+  /** `dtDuJeu` est le temps écoulé pour la partie : nul quand elle est figée. */
+  avancer(dt: number, dtDuJeu: number): void {
+    for (const e of this.#enCours) e.age += e.effet.suitLaPartie ? dtDuJeu : dt;
     this.#enCours = this.#enCours.filter((e) => e.age < e.effet.duree);
   }
 
@@ -219,6 +222,7 @@ export function etoile(ctx: CanvasRenderingContext2D, rayon: number): void {
 export function rides(duree: number): Effet {
   return {
     duree,
+    suitLaPartie: true,
     dessiner(ctx, t) {
       ctx.beginPath();
       ctx.rect(0, -0.3, LARGEUR, HAUTEUR + 0.3);
@@ -248,6 +252,7 @@ const FUITES: Readonly<Record<Couleur, number>> = { jaune: -2.6, vermillon: -0.5
 export function effondrement(x: number, y: number): Effet {
   return {
     duree: DELAI_DEFLAGRATION,
+    suitLaPartie: true,
     dessiner(ctx, t) {
       ctx.translate(x, y);
       aspirer(ctx, t);

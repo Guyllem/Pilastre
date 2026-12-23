@@ -66,6 +66,7 @@ function graver(couche: string, rayon: number, imprimer: Imprimeur): Gravure {
   imprimer(ctx);
 
   const nouvelle: Gravure = { toile, rayon, usage: horloge };
+  toile.addEventListener('contextlost', () => oublier(couche, nouvelle));
   reserve.set(couche, [...(reserve.get(couche) ?? []), nouvelle]);
   pixels += cote ** 2;
   while (pixels > PIXELS_MAX && oublierLaPlusAncienne(nouvelle));
@@ -87,8 +88,14 @@ function oublierLaPlusAncienne(neuve: Gravure): boolean {
     }
   }
   if (!ancienne) return false;
-  const { couche, gravure: perdue } = ancienne;
-  reserve.set(couche, reserve.get(couche)!.filter((g) => g !== perdue));
-  pixels -= perdue.toile.width ** 2;
+  oublier(ancienne.couche, ancienne.gravure);
   return true;
+}
+
+/** Retire une gravure de la réserve : faute de place, ou parce que le processeur graphique a perdu son contenu. */
+function oublier(couche: string, perdue: Gravure): void {
+  const gravures = reserve.get(couche) ?? [];
+  if (!gravures.includes(perdue)) return;
+  reserve.set(couche, gravures.filter((g) => g !== perdue));
+  pixels -= perdue.toile.width ** 2;
 }

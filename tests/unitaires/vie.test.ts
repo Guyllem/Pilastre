@@ -1,15 +1,17 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { TOUS_LES_NIVEAUX } from '../../src/jeu/niveaux.ts';
 import type { Expression, Visage } from '../../src/rendu/astres/contrat.ts';
+import { mouvement } from '../../src/rendu/mouvement.ts';
 import { VieAstre, type Perception } from '../../src/rendu/vie.ts';
+import { VISAGE_NEUTRE } from './toile.ts';
 
-const NEUTRE: Visage = {
-  ouverture: 1, rire: 0, plisse: 0, sourcils: 0, sourcilsVisibles: 0, courbe: 0.4, largeurBouche: 1,
-  bouche: 0, rondeur: 0, joues: 0.5, goutte: 0, tremblement: 0,
-};
+afterEach(() => {
+  mouvement.reduit = false;
+});
+
 /** Visages d'essai, faciles à reconnaître : un seul réglage change par expression. */
 const visagePour = (_niveau: number, expression: Expression): Visage => ({
-  ...NEUTRE,
+  ...VISAGE_NEUTRE,
   plisse: expression === 'choc' ? 1 : 0,
   bouche: expression === 'joie' ? 1 : 0,
   goutte: expression === 'panique' ? 1 : 0,
@@ -18,7 +20,7 @@ const visagePour = (_niveau: number, expression: Expression): Visage => ({
   ouverture: expression === 'sommeil' ? 0 : 1,
 });
 
-const CALME: Perception = { angle: 0, vitesse: 0, regardX: 0, regardY: 0, danger: 0, proche: false };
+const CALME: Perception = { angle: 0, vitesse: 0, regardX: 0, regardY: 0, danger: 0, proche: false, attentif: false };
 const IMAGE = 1 / 60;
 
 function vivre(vie: VieAstre, secondes: number, perception: Partial<Perception> = {}): void {
@@ -29,9 +31,12 @@ const creer = (options: Partial<ConstructorParameters<typeof VieAstre>[0]> = {})
   new VieAstre({ niveau: 4, visagePour, graine: 5, ...options });
 
 describe('la vie d’un astre', () => {
-  test('au repos, il se redresse doucement, sans à-coup', () => {
-    const vie = creer({ angle: 2.6 });
+  test('après avoir roulé, il se redresse doucement, sans à-coup', () => {
+    const vie = creer();
+    for (let angle = 0; angle <= 2.6; angle += 0.1) vie.avancer(IMAGE, { ...CALME, vitesse: 6, angle });
+    vie.avancer(IMAGE, { ...CALME, vitesse: 6, angle: 2.6 });
     let avant = vie.pose().angle;
+    expect(avant).toBeGreaterThan(2.3);
     for (let i = 0; i < 240; i++) {
       vie.avancer(IMAGE, { ...CALME, angle: 2.6 });
       const angle = vie.pose().angle;
@@ -39,6 +44,14 @@ describe('la vie d’un astre', () => {
       avant = angle;
     }
     expect(Math.abs(Math.atan2(Math.sin(avant), Math.cos(avant)))).toBeLessThan(0.3);
+  });
+
+  test('recréé avec un corps déjà tourné, il a tout de suite le visage droit', () => {
+    const vie = creer({ angle: 2.6 });
+    const depart = vie.pose().angle;
+    expect(Math.abs(depart)).toBeLessThan(0.2);
+    vivre(vie, 0.4, { angle: 2.6 });
+    expect(vie.pose().angle).toBeCloseTo(depart, 2);
   });
 
   test('en mouvement, il roule exactement comme le veut la physique', () => {
@@ -127,6 +140,23 @@ describe('la vie d’un astre', () => {
     expect(vie.pose().visage.rire).toBeGreaterThan(-0.1);
   });
 
+  test('quand quelque chose bouge autour de lui, il se réveille et reste éveillé', () => {
+    const vie = creer();
+    vivre(vie, 60);
+    expect(vie.pose().visage.rire).toBeLessThan(-0.8);
+    vivre(vie, 1, { attentif: true });
+    expect(vie.pose().visage.rire).toBeGreaterThan(-0.1);
+    vivre(vie, 90, { attentif: true });
+    expect(vie.pose().visage.rire).toBeGreaterThan(-0.1);
+  });
+
+  test('un affichage très lent n’affole pas ses ressorts', () => {
+    const vie = creer();
+    vie.heurter(1, 0);
+    for (let i = 0; i < 30; i++) vie.avancer(0.1, CALME);
+    expect(Math.abs(vie.ecrasement)).toBeLessThan(0.01);
+  });
+
   test('les expressions glissent de l’une à l’autre, sans saut', () => {
     const vie = creer();
     vivre(vie, 0.2);
@@ -156,12 +186,25 @@ describe('la vie d’un astre', () => {
   });
 
   test('animations réduites : ni écrasement, ni encres séparées, ni changement d’échelle', () => {
-    const vie = creer({ naissance: true, animationsReduites: true });
+    mouvement.reduit = true;
+    const vie = creer({ naissance: true });
     expect(vie.pose().registre).toBe(0);
     expect(vie.echelle).toBe(1);
     vie.heurter(1, 0);
     vivre(vie, 0.1);
     expect(vie.ecrasement).toBe(0);
+  });
+
+  test('réduire les animations calme aussitôt un astre déjà en mouvement', () => {
+    const vie = creer({ naissance: true });
+    vie.heurter(1, 0);
+    vivre(vie, 0.05);
+    expect(vie.ecrasement).not.toBe(0);
+    mouvement.reduit = true;
+    vie.avancer(IMAGE, CALME);
+    expect(vie.ecrasement).toBe(0);
+    expect(vie.echelle).toBe(1);
+    expect(vie.pose().registre).toBe(0);
   });
 
   describe('ses manies', () => {
@@ -196,7 +239,8 @@ describe('la vie d’un astre', () => {
     });
 
     test('animations réduites : aucune', () => {
-      const vie = creer({ niveau: 3, animationsReduites: true });
+      mouvement.reduit = true;
+      const vie = creer({ niveau: 3 });
       vivre(vie, 4);
       expect(agitation(vie)).toBeLessThan(0.02);
     });

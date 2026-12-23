@@ -11,6 +11,16 @@ const FILET = 0.07;
 
 const PAS_DE_TRAME = 0.15;
 
+/** Ce qui ne bouge pas dans la boîte, imprimé pour une taille d'affichage. */
+interface Fond {
+  readonly toile: HTMLCanvasElement;
+  /** Pixels par unité du monde. */
+  readonly echelle: number;
+  /** Place de l'origine du monde dans l'image, en pixels entiers. */
+  readonly x: number;
+  readonly y: number;
+}
+
 /**
  * La boîte d'allumettes qui sert de conteneur, vue de face et ouverte sur le haut.
  *
@@ -18,17 +28,26 @@ const PAS_DE_TRAME = 0.15;
  * vers le centre. Quand les deux flammes se rejoignent, la partie est perdue.
  */
 export class Boite {
-  #fond: HTMLCanvasElement | null = null;
-  #echelleDuFond = 0;
+  #fond: Fond | null = null;
 
-  /** Dessine dans le repère du monde. `echelle` est la taille réelle d'une unité, en pixels d'écran. */
-  dessiner(ctx: CanvasRenderingContext2D, echelle: number, chaleur: number, danger: number, temps: number): void {
-    if (!this.#fond || this.#echelleDuFond !== echelle) {
-      this.#fond = imprimerLeFond(echelle);
-      this.#echelleDuFond = echelle;
-    }
-    ctx.drawImage(this.#fond, -PAROI, -GRATTOIR, LARGEUR + 2 * PAROI, HAUTEUR + SOCLE + GRATTOIR);
+  /** Dessine dans le repère du monde. Le fond est posé pixel pour pixel : étiré, son texte serait flou. */
+  dessiner(ctx: CanvasRenderingContext2D, chaleur: number, danger: number, temps: number): void {
+    const { a: echelle, e, f } = ctx.getTransform();
+    const fond = this.#fond?.echelle === echelle ? this.#fond : this.#imprimer(echelle);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, e, f);
+    ctx.drawImage(fond.toile, -fond.x, -fond.y);
+    ctx.restore();
     this.#dessinerLeGrattoir(ctx, chaleur, danger, temps);
+  }
+
+  #imprimer(echelle: number): Fond {
+    const fond = imprimerLeFond(echelle);
+    this.#fond = fond;
+    fond.toile.addEventListener('contextlost', () => {
+      if (this.#fond === fond) this.#fond = null;
+    });
+    return fond;
   }
 
   #dessinerLeGrattoir(ctx: CanvasRenderingContext2D, chaleur: number, danger: number, temps: number): void {
@@ -72,13 +91,14 @@ function flamme(ctx: CanvasRenderingContext2D, x: number, temps: number, sens: n
 }
 
 /** Tout ce qui ne bouge pas, imprimé une fois par taille d'affichage. */
-function imprimerLeFond(echelle: number): HTMLCanvasElement {
-  const fond = document.createElement('canvas');
-  fond.width = Math.ceil((LARGEUR + 2 * PAROI) * echelle);
-  fond.height = Math.ceil((HAUTEUR + SOCLE + GRATTOIR) * echelle);
-  const ctx = fond.getContext('2d')!;
-  ctx.setTransform(fond.width / (LARGEUR + 2 * PAROI), 0, 0, fond.height / (HAUTEUR + SOCLE + GRATTOIR), 0, 0);
-  ctx.translate(PAROI, GRATTOIR);
+function imprimerLeFond(echelle: number): Fond {
+  const toile = document.createElement('canvas');
+  const x = Math.ceil(PAROI * echelle);
+  const y = Math.ceil(GRATTOIR * echelle);
+  toile.width = x + Math.ceil((LARGEUR + PAROI) * echelle);
+  toile.height = y + Math.ceil((HAUTEUR + SOCLE) * echelle);
+  const ctx = toile.getContext('2d')!;
+  ctx.setTransform(echelle, 0, 0, echelle, x, y);
 
   ctx.fillStyle = ENCRES.nuitProfonde;
   ctx.fillRect(0, -GRATTOIR, LARGEUR, HAUTEUR + GRATTOIR);
@@ -104,7 +124,7 @@ function imprimerLeFond(echelle: number): HTMLCanvasElement {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('Tenir hors de portée des trous noirs', LARGEUR / 2, HAUTEUR + SOCLE * 0.54);
-  return fond;
+  return { toile, echelle, x, y };
 }
 
 /** Remplit un rectangle d'une trame de points dont le rayon dépend de la hauteur. */
