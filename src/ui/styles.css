@@ -265,6 +265,7 @@ kbd {
 }
 
 .accueil-texte {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -868,6 +869,12 @@ kbd {
 
 .scores-tete h2 {
   font-size: clamp(1.875rem, 4.6vh, 2.75rem);
+}
+
+/* Un fond uni : une étoile du décor entre deux mots se lirait comme un point. */
+.scores-tete,
+.scores-contenu > * {
+  background: var(--nuit);
 }
 
 .scores-contenu {

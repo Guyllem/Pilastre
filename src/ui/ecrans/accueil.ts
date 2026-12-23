@@ -1,4 +1,4 @@
-import type { Niveau } from '../../jeu/niveaux.ts';
+import { fiche, type Niveau } from '../../jeu/niveaux.ts';
 import type { DessinAstres } from '../../rendu/astres/contrat.ts';
 import { Vignette } from '../../rendu/vignette.ts';
 import { el } from '../dom.ts';
@@ -43,9 +43,9 @@ export class EcranAccueil {
         el('h1', { classe: 'logo' }, el('span', { classe: 'lecture', texte: 'Pilastre' }), el('span', { dessin: logoSvg() }), this.#pluton.element),
         this.#menu,
         this.#alerte,
+        el('p', { classe: 'mention', texte: 'Contenu moyen : 11 astres' }),
       ),
       this.pile,
-      el('p', { classe: 'mention', texte: 'Contenu moyen : 11 astres' }),
     );
   }
 
@@ -75,12 +75,12 @@ export class EcranAccueil {
     this.#menu.querySelector<HTMLElement>('.principal')?.focus();
   }
 
-  /** Affiche le nom de l'astre survolé, ou rien. */
-  nommer(nom: string | null, x = 0, y = 0): void {
-    this.#nomDAstre.classList.toggle('visible', nom !== null);
-    if (nom === null) return;
-    this.#nomDAstre.textContent = nom;
-    this.#nomDAstre.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+  /** Affiche le nom de l'astre survolé, centré sur un point de la case, ou rien. */
+  nommer(survole: { niveau: Niveau; x: number; y: number } | null): void {
+    this.#nomDAstre.classList.toggle('visible', survole !== null);
+    if (!survole) return;
+    this.#nomDAstre.textContent = fiche(survole.niveau).nom;
+    this.#nomDAstre.style.transform = `translate(${survole.x}px, ${survole.y}px) translate(-50%, -50%)`;
   }
 
   avancer(dt: number, pointeur: { x: number; y: number } | null): void {

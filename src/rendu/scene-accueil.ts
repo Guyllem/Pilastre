@@ -33,6 +33,7 @@ export class SceneAccueil {
   #vies = new Map<number, VieAstre>();
   #retard = 0;
   #pointeur: { x: number; y: number } | null = null;
+  #surLaPile = false;
   #temps = 0;
 
   constructor(dessin: DessinAstres) {
@@ -71,14 +72,18 @@ export class SceneAccueil {
     for (let i = 0; i < 6 / PAS; i++) this.#monde.avancer(PAS);
   }
 
-  /** Le pointeur, en pixels de la fenêtre, ou `null` s'il est sorti. */
-  suivre(pointeur: { x: number; y: number } | null): void {
+  /** Le pointeur, en pixels de la fenêtre, ou `null` s'il est sorti. `surLaPile` : rien ne la recouvre à cet endroit. */
+  suivre(pointeur: { x: number; y: number } | null, surLaPile = false): void {
     this.#pointeur = pointeur;
+    this.#surLaPile = surLaPile;
   }
 
-  /** Astre sous un point de l'écran. */
-  astreSous(x: number, y: number): Niveau | null {
-    return this.#trouver(x, y)?.niveau ?? null;
+  /** Astre survolé, et point de la case où écrire son nom : sous le menton, pour ne jamais cacher le visage. */
+  get survole(): { niveau: Niveau; x: number; y: number } | null {
+    const astre = this.#surLaPile && this.#pointeur ? this.#trouver(this.#pointeur.x, this.#pointeur.y) : undefined;
+    if (!astre) return null;
+    const bas = (astre.y + astre.rayon * 0.94) * this.#echelle;
+    return { niveau: astre.niveau, x: astre.x * this.#echelle, y: Math.min(bas, this.#zone.hauteur - 22) };
   }
 
   /** Fait sauter l'astre touché et rend son niveau. */

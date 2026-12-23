@@ -1,6 +1,5 @@
 import { cibleInitiale, cibleVoisine, type Direction } from './jeu/ciblage.ts';
 import type { Evenement } from './jeu/evenements.ts';
-import { fiche } from './jeu/niveaux.ts';
 import { OBJETS, type Objet } from './jeu/objets.ts';
 import { ecartAuRecord, inscrire, record } from './jeu/palmares.ts';
 import { Partie } from './jeu/partie.ts';
@@ -152,6 +151,7 @@ export class Application {
     if (this.#ecran === 'accueil') {
       this.#sceneAccueil.avancer(dt);
       this.#accueil.avancer(dt, this.#pointeur);
+      this.#accueil.nommer(this.#sceneAccueil.survole);
       return;
     }
     if (this.#ecran === 'scores') {
@@ -670,11 +670,8 @@ export class Application {
   #suivreLePointeur(e: PointerEvent): void {
     this.#pointeur = { x: e.clientX, y: e.clientY };
     if (this.#ecran === 'accueil') {
-      this.#sceneAccueil.suivre(this.#pointeur);
       const surLaPile = this.#dialogues === 0 && e.target instanceof Node && this.#accueil.pile.contains(e.target);
-      const niveau = surLaPile ? this.#sceneAccueil.astreSous(e.clientX, e.clientY) : null;
-      const { left, top } = this.#accueil.pile.getBoundingClientRect();
-      this.#accueil.nommer(niveau && fiche(niveau).nom, e.clientX - left, e.clientY - top - 14);
+      this.#sceneAccueil.suivre(this.#pointeur, surLaPile);
       return;
     }
     if (!this.#joue || !this.#partie) return;
