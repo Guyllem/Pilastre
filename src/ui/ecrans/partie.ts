@@ -110,7 +110,7 @@ export class EcranPartie {
 
     this.element = el(
       'section',
-      { classe: 'ecran partie', 'aria-label': 'Partie en cours', style: `--proportions:${Cadre.PROPORTIONS}` },
+      { classe: 'partie', 'aria-label': 'Partie en cours', style: `--proportions:${Cadre.PROPORTIONS}` },
       el('div', { classe: 'panneau-score' }, el('p', { classe: 'score' }, this.#score, this.#unite), this.#record),
       liste,
       this.zone,

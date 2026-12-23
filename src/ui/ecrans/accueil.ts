@@ -36,7 +36,7 @@ export class EcranAccueil {
     this.pile.append(this.#nomDAstre);
     this.element = el(
       'section',
-      { classe: 'ecran accueil', 'aria-label': 'Accueil' },
+      { classe: 'accueil', 'aria-label': 'Accueil' },
       el(
         'div',
         { classe: 'accueil-texte' },

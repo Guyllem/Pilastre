@@ -21,7 +21,6 @@
   --papier-doux: #c9cfbd;
   --vermillon: #e4532f;
   --jaune: #f5b52e;
-  --orange: #ee8a2d;
 
   --titre: 'Galindo', 'Trebuchet MS', sans-serif;
   --texte: 'Kiwi Maru', Georgia, serif;
@@ -756,6 +755,15 @@ kbd {
   flex-wrap: wrap;
   gap: 16px 18px;
   margin-top: 26px;
+}
+
+/* Texte long : le bouton reste à portée pendant qu'on fait défiler. */
+.large .dialogue-actions {
+  position: sticky;
+  bottom: -7px;
+  margin-bottom: calc(-1 * clamp(20px, 3.4vmin, 32px));
+  padding-block: 14px 20px;
+  background: var(--nuit);
 }
 
 .etroit .dialogue-actions {

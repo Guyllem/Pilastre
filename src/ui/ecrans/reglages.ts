@@ -34,7 +34,7 @@ export function contenuDesReglages({ reglages, animationsReduites, changer, effa
   return [
     el(
       'div',
-      { classe: 'reglages' },
+      {},
       curseur('Musique', 'musique'),
       curseur('Effets', 'effets'),
       el(

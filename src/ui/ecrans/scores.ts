@@ -18,10 +18,10 @@ export class EcranScores {
   constructor(dessin: DessinAstres, { retour, jouer }: { retour: () => void; jouer: () => void }) {
     this.#dessin = dessin;
     this.#jouer = jouer;
-    this.#retour = el('button', { type: 'button', classe: 'bouton-icone retour', 'aria-label': 'Retour à l’accueil', dessin: ICONES.retour, sur: { click: retour } });
+    this.#retour = el('button', { type: 'button', classe: 'bouton-icone', 'aria-label': 'Retour à l’accueil', dessin: ICONES.retour, sur: { click: retour } });
     this.element = el(
       'section',
-      { classe: 'ecran scores', 'aria-labelledby': 'titre-scores' },
+      { classe: 'scores', 'aria-labelledby': 'titre-scores' },
       el('header', { classe: 'scores-tete' }, this.#retour, el('h2', { id: 'titre-scores', texte: 'Scores' })),
       this.#contenu,
     );
@@ -47,7 +47,7 @@ export class EcranScores {
     this.#contenu.replaceChildren(
       el(
         'div',
-        { classe: 'scores-tableau' },
+        {},
         el(
           'table',
           {},

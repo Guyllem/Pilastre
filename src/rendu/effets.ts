@@ -129,7 +129,7 @@ export function chuteDeMeteorite(x: number, y: number): Effet {
 }
 
 /** Caillou cabossé, le même que sur l'icône de la météorite. */
-export function rocher(ctx: CanvasRenderingContext2D, rayon: number): void {
+function rocher(ctx: CanvasRenderingContext2D, rayon: number): void {
   const bosses = [1, 0.86, 1.02, 0.9, 1.05, 0.84, 0.98, 0.9];
   ctx.fillStyle = ENCRES.brun;
   ctx.strokeStyle = ENCRES.nuit;

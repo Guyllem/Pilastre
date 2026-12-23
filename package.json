@@ -9,7 +9,7 @@
     "types": "tsc --noEmit",
     "test": "vitest run --project unitaires",
     "test:navigateur": "vite build && vitest run --project navigateur",
-    "construire": "vite build"
+    "construire": "tsc --noEmit && vite build"
   },
   "dependencies": {
     "planck": "^1.5.1"
