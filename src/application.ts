@@ -31,6 +31,18 @@ type Utilisation =
   | { objet: Visee; phase: 'visee' }
   | { objet: Visee; phase: 'lancer'; cible: number; reste: number };
 
+/** Question posée avant un geste sans retour. */
+interface Confirmation {
+  titre: string;
+  texte: string;
+  oui: string;
+  non: string;
+  genre: 'principal' | 'danger';
+  action: () => void;
+  /** Appelé si le joueur se ravise. */
+  renoncer?: () => void;
+}
+
 const INTERVALLE_DE_SAUVEGARDE = 1;
 const MEMOIRE_DU_CLIC = 0.3;
 
@@ -337,6 +349,7 @@ export class Application {
       oui: 'Nouvelle partie',
       non: 'Garder ma partie',
       genre: 'principal',
+      renoncer: () => this.#son.degeler(true),
       action: () => {
         this.#stockage.prendreLaMain();
         const encoreLa = this.#stockage.lirePartie();
@@ -388,6 +401,7 @@ export class Application {
   }
 
   #afficher(ecran: NomDEcran): void {
+    this.#son.degeler(false);
     this.#ecran = ecran;
     this.#racine.dataset.ecran = ecran;
     this.#accueil.element.hidden = ecran !== 'accueil';
@@ -417,6 +431,7 @@ export class Application {
     this.#dispossede = true;
     this.#fermerLesDialogues();
     this.#annulerLaVisee();
+    this.#son.figer();
     this.#ouvrir({
       titre: 'La partie continue ailleurs',
       contenu: [paragraphe('Pilastre est ouvert dans une autre fenêtre, et c’est là-bas que ta partie s’enregistre.')],
@@ -567,36 +582,33 @@ export class Application {
     for (const fermer of this.#dialogues.toReversed()) fermer();
   }
 
+  /**
+   * La pause fige le son avec l'image : une onde ou une supernova finissent ensemble à la reprise. Partir
+   * vers un autre écran rend la musique, sans la fin d'un bruit dont l'image ne se voit plus.
+   */
   #ouvrirLaPause(): void {
-    const partie = this.#partie;
-    if (!this.#joue || !partie) return;
+    if (!this.#joue) return;
     this.#annulerLaVisee();
     this.#enregistrer();
-    this.#suspendreUnBruitEnCours(partie);
+    this.#son.figer();
+    const reprendre = () => this.#son.degeler(true);
     this.#ouvrir({
       titre: 'Pause',
       classe: 'etroit',
       contenu: [paragraphe(this.#stockage.disponible ? 'Ta partie est enregistrée, tu peux fermer la fenêtre.' : RIEN_NE_S_ENREGISTRE)],
       actions: [
-        { texte: 'Reprendre', genre: 'principal' },
+        { texte: 'Reprendre', genre: 'principal', action: reprendre },
         { texte: 'Règles', reste: true, action: () => this.#ouvrirLesRegles() },
         { texte: 'Réglages', reste: true, action: () => this.#ouvrirLesReglages() },
         { texte: 'Recommencer', action: () => this.#demanderUneNouvellePartie() },
         { texte: 'Accueil', action: () => this.#allerALAccueil() },
       ],
-      quitter: () => undefined,
+      quitter: reprendre,
     });
   }
 
-  /**
-   * Le bruit d'une onde, d'une supernova ou d'un objet en vol est calé sur l'image : il s'arrête avec
-   * elle. Le premier geste du joueur dans le dialogue relancera le son là où il en était.
-   */
-  #suspendreUnBruitEnCours(partie: Partie): void {
-    if (partie.agitee || this.#utilisation) this.#son.suspendre();
-  }
-
   #ouvrirLesRegles(bouton = 'Fermer'): void {
+    this.#son.degeler(false);
     const regles = new ContenuDesRegles(dessin);
     this.#regles = regles;
     this.#ouvrir({
@@ -613,6 +625,7 @@ export class Application {
   }
 
   #ouvrirLesReglages(): void {
+    this.#son.degeler(false);
     this.#ouvrir({
       titre: 'Réglages',
       contenu: contenuDesReglages({
@@ -658,16 +671,16 @@ export class Application {
     });
   }
 
-  #confirmer({ titre, texte, oui, non, genre, action }: { titre: string; texte: string; oui: string; non: string; genre: 'principal' | 'danger'; action: () => void }): void {
+  #confirmer({ titre, texte, oui, non, genre, action, renoncer = () => undefined }: Confirmation): void {
     this.#ouvrir({
       titre,
       classe: 'etroit',
       contenu: [paragraphe(texte)],
       actions: [
         { texte: oui, genre, action },
-        { texte: non, prudent: true },
+        { texte: non, prudent: true, action: renoncer },
       ],
-      quitter: () => undefined,
+      quitter: renoncer,
     });
   }
 

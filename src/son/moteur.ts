@@ -36,6 +36,7 @@ export function creerMoteurSon(options: OptionsMoteurSon = {}): MoteurSon {
   let contexte: AudioContext | null = null;
   let orchestre: Orchestre | null = null;
   let actif = false;
+  let fige = false;
   let minuteur: ReturnType<typeof setInterval> | undefined;
   let enAttente: { effet: EffetSonore; demandeA: number } | null = null;
 
@@ -72,28 +73,42 @@ export function creerMoteurSon(options: OptionsMoteurSon = {}): MoteurSon {
     contexte?.resume().catch(() => undefined);
   }
 
+  function reveiller(): void {
+    if (fige || enMarche()) return;
+    try {
+      if (!contexte || contexte.state === 'closed') installer();
+    } catch {
+      contexte = null;
+      orchestre = null;
+    }
+    relancer();
+  }
+
+  function suspendre(): void {
+    if (!actif) return;
+    actif = false;
+    suivreContexte();
+    orchestre?.fermerRideau();
+    setTimeout(() => {
+      if (!actif) contexte?.suspend().catch(() => undefined);
+    }, RIDEAU * 1000 + 10);
+  }
+
   return {
-    reveiller() {
-      if (enMarche()) return;
-      try {
-        if (!contexte || contexte.state === 'closed') installer();
-      } catch {
-        contexte = null;
-        orchestre = null;
-      }
-      relancer();
-    },
-    suspendre() {
-      if (!actif) return;
-      actif = false;
-      suivreContexte();
-      orchestre?.fermerRideau();
-      setTimeout(() => {
-        if (!actif) contexte?.suspend().catch(() => undefined);
-      }, RIDEAU * 1000 + 10);
-    },
+    reveiller,
+    suspendre,
     reprendre() {
-      if (contexte && !enMarche()) relancer();
+      if (contexte && !fige && !enMarche()) relancer();
+    },
+    figer() {
+      fige = true;
+      suspendre();
+    },
+    degeler(suite) {
+      if (!fige) return;
+      fige = false;
+      if (!suite) orchestre?.oublier();
+      reveiller();
     },
     reglerMusique(volume) {
       volumes.musique = volume;

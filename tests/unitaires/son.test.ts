@@ -724,7 +724,17 @@ describe('pouls du danger', () => {
 
 /** Paramètre audio factice, aussi pointilleux que celui du navigateur. */
 class ParamFactice {
-  value = 0;
+  #valeur = 0;
+  #regleALaMain = false;
+
+  get value(): number {
+    return this.#valeur;
+  }
+
+  set value(valeur: number) {
+    this.#valeur = valeur;
+    this.#regleALaMain = true;
+  }
 
   #verifier(...nombres: number[]): this {
     if (!nombres.every(Number.isFinite)) throw new TypeError(`Valeur non finie : ${nombres.join(', ')}`);
@@ -751,6 +761,7 @@ class ParamFactice {
 
   setValueCurveAtTime(courbe: Float32Array, instant: number, duree: number): this {
     if (courbe.length < 2 || duree <= 0) throw new RangeError('Courbe vide');
+    if (this.#regleALaMain) throw new Error('Une valeur puis une courbe : si la courbe part en retard, Chrome ne la joue pas');
     return this.#verifier(...courbe, duree, instant);
   }
 
@@ -780,7 +791,9 @@ class NoeudFactice {
   fin = Infinity;
   readonly #ctx: ContexteFactice;
 
-  constructor(ctx: ContexteFactice) {
+  constructor(ctx: ContexteFactice, reglages: Record<string, unknown> = {}) {
+    const nombres = Object.values(reglages).filter((reglage) => typeof reglage === 'number');
+    if (!nombres.every(Number.isFinite)) throw new TypeError(`Réglage non fini : ${nombres.join(', ')}`);
     this.#ctx = ctx;
     ctx.noeuds.add(this);
   }
@@ -888,10 +901,12 @@ describe('moteur', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    for (const constructeur of ['GainNode', 'BiquadFilterNode', 'StereoPannerNode']) vi.stubGlobal(constructeur, NoeudFactice);
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   /** Fait couler le temps du navigateur et celui du son ensemble, par pas de 40 ms. */
@@ -971,7 +986,6 @@ describe('moteur', () => {
     moteur.reveiller();
     await vi.advanceTimersByTimeAsync(100);
     expect(contextes.map((contexte) => contexte.state)).toEqual(['running']);
-    vi.unstubAllGlobals();
   });
 
   it("n'accumule rien tant que le contexte refuse de démarrer", async () => {
@@ -1094,6 +1108,50 @@ describe('moteur', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(contexte.state).toBe('running');
     expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('figé par une pause, il ignore les gestes et le retour de la fenêtre, puis finit ce qu’il jouait', async () => {
+    const { contexte, moteur } = await demarrer({ musique: 0, effets: 1 });
+    moteur.jouer({ type: 'onde' });
+    await vivre(contexte, 0.2);
+    const enCours = contexte.sources.size;
+    moteur.figer();
+    await vi.advanceTimersByTimeAsync(500);
+    moteur.reveiller();
+    moteur.suspendre();
+    moteur.reprendre();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(contexte.state).toBe('suspended');
+    moteur.degeler(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(contexte.state).toBe('running');
+    expect(contexte.sources.size).toBe(enCours);
+  });
+
+  it('dégelé sans suite, il oublie les bruits en cours et ceux qui allaient venir', async () => {
+    const { contexte, moteur } = await demarrer({ musique: 0, effets: 1 });
+    const repos = contexte.noeuds.size;
+    moteur.jouer({ type: 'supernova' });
+    await vivre(contexte, 0.6);
+    expect(contexte.noeuds.size).toBeGreaterThan(repos + 20);
+    moteur.figer();
+    await vi.advanceTimersByTimeAsync(500);
+    moteur.degeler(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(contexte.state).toBe('running');
+    await vivre(contexte, 5, () => expect(contexte.noeuds.size).toBe(repos));
+    moteur.jouer({ type: 'bouton' });
+    expect(contexte.noeuds.size).toBeGreaterThan(repos);
+    await vivre(contexte, 10);
+    expect(contexte.noeuds.size).toBe(repos);
+  });
+
+  it('dégeler un son qui ne l’est pas ne coupe rien', async () => {
+    const { contexte, moteur } = await demarrer({ musique: 0, effets: 1 });
+    moteur.jouer({ type: 'onde' });
+    const enCours = contexte.noeuds.size;
+    moteur.degeler(false);
+    expect(contexte.noeuds.size).toBe(enCours);
   });
 
   it("étale la création d'un grand effet pour ne pas figer l'image", async () => {

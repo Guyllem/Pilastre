@@ -11,14 +11,14 @@ const HARMONIQUES: Readonly<Record<Timbre, readonly number[]>> = {
 
 const DUREE_DU_BRUIT = 2;
 
-/** Ce que partagent toutes les voix : le contexte, les matières premières et leur décompte. */
+/** Ce que partagent toutes les voix : le contexte, les matières premières et la liste de celles qui sonnent. */
 export interface Atelier {
   readonly ctx: BaseAudioContext;
   readonly hasard: Hasard;
   readonly bruit: AudioBuffer;
   readonly timbres: Readonly<Record<Timbre, PeriodicWave>>;
-  /** Nombre de voix qui n'ont pas fini de sonner. */
-  voixActives: number;
+  /** Voix qui n'ont pas fini de sonner. */
+  readonly voix: Set<Voix>;
 }
 
 export function creerAtelier(ctx: BaseAudioContext, hasard: Hasard): Atelier {
@@ -35,11 +35,16 @@ export function creerAtelier(ctx: BaseAudioContext, hasard: Hasard): Atelier {
     hasard,
     bruit,
     timbres: { corde: timbre('corde'), orgue: timbre('orgue'), ondes: timbre('ondes') },
-    voixActives: 0,
+    voix: new Set(),
   };
 }
 
-/** Une voix : des nœuds nés ensemble, débranchés ensemble dès que leur dernière source s'est tue. */
+/**
+ * Une voix : des nœuds nés ensemble, débranchés ensemble dès que leur dernière source s'est tue.
+ *
+ * Leurs réglages de départ passent par les constructeurs. Posés après coup avec `value`, ils compteraient
+ * comme un événement, et Chrome tairait toute la courbe qui le suit si elle partait en retard.
+ */
 export class Voix {
   readonly #atelier: Atelier;
   readonly #noeuds: AudioNode[] = [];
@@ -69,24 +74,16 @@ export class Voix {
 
   /** Un gain, muet tant qu'aucune enveloppe ne l'ouvre. */
   gain(): GainNode {
-    const noeud = this.#garder(this.#atelier.ctx.createGain());
-    noeud.gain.value = 0;
-    return noeud;
+    return this.#garder(new GainNode(this.#atelier.ctx, { gain: 0 }));
   }
 
   filtre(type: BiquadFilterType, frequence: number, q = 0.7): BiquadFilterNode {
-    const noeud = this.#garder(this.#atelier.ctx.createBiquadFilter());
-    noeud.type = type;
-    noeud.frequency.value = frequence;
-    noeud.Q.value = q;
-    return noeud;
+    return this.#garder(new BiquadFilterNode(this.#atelier.ctx, { type, frequency: frequence, Q: q }));
   }
 
   /** Une place dans l'espace, de -1 (gauche) à 1 (droite). */
   place(position: number): StereoPannerNode {
-    const noeud = this.#garder(this.#atelier.ctx.createStereoPanner());
-    noeud.pan.value = position;
-    return noeud;
+    return this.#garder(new StereoPannerNode(this.#atelier.ctx, { pan: position }));
   }
 
   #garder<N extends AudioNode>(noeud: N): N {
@@ -97,14 +94,18 @@ export class Voix {
   #suivre<S extends AudioScheduledSourceNode>(source: S, fin: number): S {
     source.stop(fin);
     source.onended = () => this.#perdreUneSource();
-    if (this.#sources++ === 0) this.#atelier.voixActives++;
+    if (this.#sources++ === 0) this.#atelier.voix.add(this);
     return this.#garder(source);
   }
 
   #perdreUneSource(): void {
-    if (--this.#sources > 0) return;
+    if (--this.#sources === 0) this.taire();
+  }
+
+  /** Débranche tout, même si une source sonnait encore. */
+  taire(): void {
     for (const noeud of this.#noeuds) noeud.disconnect();
-    this.#atelier.voixActives--;
+    this.#atelier.voix.delete(this);
   }
 }
 

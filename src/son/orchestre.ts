@@ -29,6 +29,8 @@ export interface Orchestre {
   jouer(effet: EffetSonore): void;
   /** Programme ce qui doit sonner bientôt ; à appeler plusieurs fois par seconde. */
   avancer(): void;
+  /** Fait taire tout ce qui sonne et la suite des effets en cours. La musique reprend à sa prochaine note. */
+  oublier(): void;
   ouvrirRideau(): void;
   fermerRideau(): void;
 }
@@ -100,6 +102,10 @@ export function creerOrchestre(
         effets.avancer(instant);
         pouls.avancer(instant, tensionEntendue);
       }
+    },
+    oublier() {
+      effets.abandonner();
+      for (const voix of atelier.voix) voix.taire();
     },
     ouvrirRideau: () => mixage.ouvrir(horloge.maintenant()),
     fermerRideau: () => mixage.fermer(horloge.maintenant()),

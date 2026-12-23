@@ -104,7 +104,7 @@ export function creerEffets(
     derniereFusion = instant;
     const rang = Math.min(Math.max(1, Math.round(chaine) || 1), CHAINE_MAX);
     const notes = composerFusion(niveau, rang, harmonie);
-    const allegee = niveau < GRANDE_FUSION && atelier.voixActives > VOIX_CONFORTABLES;
+    const allegee = niveau < GRANDE_FUSION && atelier.voix.size > VOIX_CONFORTABLES;
     jouerNotes(allegee ? notes.filter((note) => note.instrument === 'vibraphone').slice(-2) : notes, instant);
     buller(atelier, sorties.choc, instant, 460 * 0.88 ** (niveau - 2), 0.03 + 0.017 * niveau);
   }
@@ -140,7 +140,7 @@ export function creerEffets(
       attente = [];
     },
     jouer(effet, instant) {
-      if (atelier.voixActives > (estCourant(effet) ? VOIX_MAX : VOIX_MAX_GRANDS_MOMENTS)) return;
+      if (atelier.voix.size > (estCourant(effet) ? VOIX_MAX : VOIX_MAX_GRANDS_MOMENTS)) return;
       const harmonie: Harmonie = (retard) => accordA(instant + retard + ANTICIPATION);
       const { basse } = harmonie(0);
       switch (effet.type) {

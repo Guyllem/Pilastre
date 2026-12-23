@@ -37,11 +37,15 @@ export type EffetSonore =
   | { type: 'bouton' };
 
 export interface MoteurSon {
-  /** À appeler dans un geste de l'utilisateur : crée ou relance le contexte audio. */
+  /** À appeler dans un geste de l'utilisateur : crée ou relance le contexte audio, sauf s'il est figé. */
   reveiller(): void;
-  /** Fige tout le son (onglet caché), puis le relance. */
+  /** Coupe tout le son (onglet caché), puis le relance. */
   suspendre(): void;
   reprendre(): void;
+  /** Fige le son avec l'image, le temps d'une pause : ni un geste ni le retour de la fenêtre ne le réveillent. */
+  figer(): void;
+  /** Rend un son figé. Sans `suite`, ce qui sonnait est oublié : le joueur part ailleurs. */
+  degeler(suite: boolean): void;
   /** Volumes de 0 à 1, appliqués sans clic. */
   reglerMusique(volume: number): void;
   reglerEffets(volume: number): void;
