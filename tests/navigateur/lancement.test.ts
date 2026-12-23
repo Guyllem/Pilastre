@@ -75,3 +75,22 @@ test('tout se joue au clavier seul, de l’accueil à la pause', async () => {
   expect((await lirePartie(page))!.bilan.lachers).toBe(3);
   expect(jeu.plaintes).toEqual([]);
 });
+
+test('sans stockage autorisé, le jeu prévient et garde la partie tant que la fenêtre est ouverte', async () => {
+  jeu = await ouvrir();
+  const { page } = jeu;
+  await jeu.contexte.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('refusé', 'QuotaExceededError');
+    };
+  });
+  await page.reload();
+  expect(await page.locator('.accueil-alerte').innerText()).toContain('refuse d’enregistrer');
+  await jouerOuReprendre(page);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Accueil' }).click();
+  expect(await page.locator('.menu .principal').innerText()).toMatch(/Reprendre la partie/);
+  expect(jeu.plaintes).toEqual([]);
+});

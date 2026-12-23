@@ -14,25 +14,41 @@ const CLES = {
 /** La part de `localStorage` dont le jeu a besoin. */
 export type Boite = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+/** Remplace `localStorage` quand le navigateur le refuse : tout tient tant que la fenêtre est ouverte. */
+export class BoiteEnMemoire implements Boite {
+  readonly contenu = new Map<string, string>();
+
+  getItem(cle: string): string | null {
+    return this.contenu.get(cle) ?? null;
+  }
+
+  setItem(cle: string, valeur: string): void {
+    this.contenu.set(cle, valeur);
+  }
+
+  removeItem(cle: string): void {
+    this.contenu.delete(cle);
+  }
+}
+
 /**
  * Toutes les données du jeu, gardées dans le navigateur.
  *
- * Aucune méthode ne lève d'exception : sans stockage, le jeu reste jouable et `disponible` permet
- * de prévenir le joueur.
+ * Aucune méthode ne lève d'exception. Si le navigateur refuse d'enregistrer, le jeu garde tout en
+ * mémoire et `disponible` permet de prévenir le joueur.
  *
  * Un double-clic de trop ouvre le jeu dans deux fenêtres. Une seule « a la main » sur la partie en
  * cours : l'autre ne peut plus l'écraser avec un état ancien.
  */
 export class Stockage {
   readonly disponible: boolean;
-  readonly #boite: Boite | null;
+  readonly #boite: Boite;
   readonly #session: string;
 
   constructor(boite: Boite | null, session: string) {
-    this.#boite = boite;
     this.#session = session;
-    this.disponible = this.#ecrire(`${PREFIXE}essai`, 1);
-    this.#oublier(`${PREFIXE}essai`);
+    this.disponible = boite !== null && accepteDEcrire(boite);
+    this.#boite = this.disponible ? boite! : new BoiteEnMemoire();
   }
 
   get aLaMain(): boolean {
@@ -48,7 +64,7 @@ export class Stockage {
     return partie?.finie ? null : partie;
   }
 
-  /** Enregistre la partie en cours. Rend `false` si une autre fenêtre a la main, ou sans stockage. */
+  /** Enregistre la partie en cours. Rend `false` si une autre fenêtre a la main, ou si le navigateur refuse. */
   ecrirePartie(partie: SauvegardePartie): boolean {
     return this.aLaMain && this.#ecrire(CLES.partie, partie);
   }
@@ -87,7 +103,7 @@ export class Stockage {
 
   #lire(cle: string): unknown {
     try {
-      return JSON.parse(this.#boite?.getItem(cle) ?? 'null');
+      return JSON.parse(this.#boite.getItem(cle) ?? 'null');
     } catch {
       return null;
     }
@@ -95,8 +111,8 @@ export class Stockage {
 
   #ecrire(cle: string, valeur: unknown): boolean {
     try {
-      this.#boite?.setItem(cle, JSON.stringify(valeur));
-      return this.#boite !== null;
+      this.#boite.setItem(cle, JSON.stringify(valeur));
+      return true;
     } catch {
       return false;
     }
@@ -104,9 +120,19 @@ export class Stockage {
 
   #oublier(cle: string): void {
     try {
-      this.#boite?.removeItem(cle);
+      this.#boite.removeItem(cle);
     } catch {
       /* Rien à oublier si le navigateur refuse le stockage. */
     }
+  }
+}
+
+function accepteDEcrire(boite: Boite): boolean {
+  try {
+    boite.setItem(`${PREFIXE}essai`, '1');
+    boite.removeItem(`${PREFIXE}essai`);
+    return true;
+  } catch {
+    return false;
   }
 }

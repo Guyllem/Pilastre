@@ -372,7 +372,7 @@ export class Application {
   #enregistrer(): void {
     this.#avantSauvegarde = INTERVALLE_DE_SAUVEGARDE;
     const partie = this.#partie;
-    if (!partie || partie.finie || this.#dispossede || !this.#stockage.disponible) return;
+    if (!partie || partie.finie || this.#dispossede) return;
     if (!this.#stockage.ecrirePartie(partie.exporter()) && !this.#stockage.aLaMain) this.#cederLaMain();
   }
 

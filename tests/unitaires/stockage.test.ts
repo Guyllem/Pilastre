@@ -2,15 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { Partie } from '../../src/jeu/partie.ts';
 import { PALMARES_VIDE, inscrire } from '../../src/jeu/palmares.ts';
 import { REGLAGES_PAR_DEFAUT } from '../../src/jeu/reglages.ts';
-import { Stockage, type Boite } from '../../src/jeu/stockage.ts';
-
-/** localStorage minimal, en mémoire. */
-class BoiteEnMemoire implements Boite {
-  readonly contenu = new Map<string, string>();
-  getItem = (cle: string) => this.contenu.get(cle) ?? null;
-  setItem = (cle: string, valeur: string) => void this.contenu.set(cle, valeur);
-  removeItem = (cle: string) => void this.contenu.delete(cle);
-}
+import { BoiteEnMemoire, Stockage } from '../../src/jeu/stockage.ts';
 
 const resultat = {
   score: 300, date: 5, plusGrand: 6, fusions: 3, lachers: 8, supernovas: 0, objetsUtilises: 0, duree: 40,
@@ -89,13 +81,27 @@ describe('stockage local', () => {
     };
     const stockage = new Stockage({ getItem: refuse, setItem: refuse, removeItem: refuse }, 'a');
     expect(stockage.disponible).toBe(false);
-    expect(stockage.prendreLaMain()).toBeUndefined();
-    expect(stockage.ecrirePartie(Partie.nouvelle(1).exporter())).toBe(false);
-    expect(stockage.lirePartie()).toBeNull();
     expect(() => stockage.toutEffacer()).not.toThrow();
     expect(new Stockage(null, 'a').disponible).toBe(false);
     expect(new Stockage(boite, 'a').disponible).toBe(true);
   });
+});
+
+test('sans stockage, la partie et les scores survivent en mémoire tant que la fenêtre reste ouverte', () => {
+  const refuse = () => {
+    throw new Error('interdit');
+  };
+  for (const boite of [null, { getItem: refuse, setItem: refuse, removeItem: refuse }]) {
+    const stockage = new Stockage(boite, 'a');
+    const partie = Partie.nouvelle(3);
+    partie.lacher();
+    stockage.prendreLaMain();
+    expect(stockage.ecrirePartie(partie.exporter())).toBe(true);
+    expect(stockage.lirePartie()).toEqual(partie.exporter());
+    stockage.effacerPartie();
+    expect(stockage.lirePartie()).toBeNull();
+    expect(stockage.disponible).toBe(false);
+  }
 });
 
 describe('le jeu ouvert dans deux fenêtres', () => {

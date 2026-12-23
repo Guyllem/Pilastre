@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 test('fermer le navigateur en pleine partie, le rouvrir : on retrouve tout', async () => {
-  jeu = await ouvrir({ profil, donnees: { 'pilastre.regles-vues': true } });
+  jeu = await ouvrir({ profil, accelere: true, donnees: { 'pilastre.regles-vues': true } });
   await jouerOuReprendre(jeu.page);
   const repere = await cadre(jeu.page);
   for (let i = 0; i < 9; i++) {
