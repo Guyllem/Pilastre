@@ -46,6 +46,7 @@ await Promise.all(
       deviceScaleFactor: Number(values.dpr),
     });
     const plantage = new Promise((_, refuser) => page.once('pageerror', refuser));
+    plantage.catch(() => {});
     page.on('console', (message) => {
       if (message.type() === 'error') console.error(`[${vue}] ${message.text()}`);
     });
