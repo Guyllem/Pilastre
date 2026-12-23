@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import { afterEach, expect, test } from 'vitest';
-import { jouerOuReprendre, ouvrir, type Jeu } from './outils.ts';
+import { partieAvec, pileTropHaute } from '../unitaires/outils.ts';
+import { jouerOuReprendre, lirePartie, ouvrir, type Jeu } from './outils.ts';
 
 let jeu: Jeu;
 afterEach(async () => {
@@ -34,8 +35,10 @@ function poserUneSonde(): void {
   } as typeof AudioNode.prototype.connect;
 }
 
-async function ouvrirAvecSonde(reglages: object): Promise<Page> {
-  jeu = await ouvrir({ donnees: { 'pilastre.regles-vues': true, 'pilastre.reglages': reglages } });
+async function ouvrirAvecSonde(reglages: object, partie?: object): Promise<Page> {
+  jeu = await ouvrir({
+    donnees: { 'pilastre.regles-vues': true, 'pilastre.reglages': reglages, ...(partie && { 'pilastre.partie': partie }) },
+  });
   await jeu.contexte.addInitScript(poserUneSonde);
   await jeu.page.reload();
   return jeu.page;
@@ -86,4 +89,17 @@ test('la fenêtre cachée se tait, puis le son revient avec elle', async () => {
   await cacher(false);
   await expect.poll(() => etat(page)).toBe('running');
   expect(await ecouter(page, 2500)).toBeGreaterThan(0.002);
+});
+
+test('le pouls du danger s’éteint pendant la pause', async () => {
+  const partie = partieAvec(pileTropHaute()).exporter();
+  const page = await ouvrirAvecSonde({ musique: 0, effets: 1, animationsReduites: null }, partie);
+  await jouerOuReprendre(page);
+  await page.waitForTimeout(1300);
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Pause' }).waitFor();
+  expect(Math.max(...(await lirePartie(page))!.astres.map(({ dehors }) => dehors))).toBeGreaterThan(0.8);
+  expect(await ecouter(page, 1200)).toBeGreaterThan(0.002);
+  await page.waitForTimeout(5000);
+  expect(await ecouter(page, 1500)).toBeLessThan(0.0005);
 });

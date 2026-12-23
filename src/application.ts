@@ -150,6 +150,7 @@ export class Application {
 
   #avancer(dt: number): void {
     this.#regles?.avancer(dt);
+    this.#son.tension(this.#joue ? this.#partie!.danger : 0);
     if (this.#ecran === 'accueil') {
       this.#sceneAccueil.avancer(dt);
       this.#accueil.avancer(dt, this.#pointeur);
@@ -185,7 +186,6 @@ export class Application {
     partie.avancer(dt);
     this.#traiter(partie);
     if (partie.finie) return;
-    this.#son.tension(partie.danger);
     this.#avantSauvegarde -= dt;
     if (this.#avantSauvegarde <= 0) this.#enregistrer();
   }
@@ -285,7 +285,6 @@ export class Application {
     this.#afficher('partie');
     this.#scenePartie.montrer(partie);
     this.#jeu.montrer(partie, this.#recordAvant);
-    this.#son.tension(partie.danger);
     this.#enregistrer();
     this.#jeu.zone.focus({ preventScroll: true });
   }
@@ -323,7 +322,6 @@ export class Application {
 
   #terminer(partie: Partie): void {
     const rang = this.#inscrire(partie);
-    this.#son.tension(0);
     this.#avantFin = this.#scenePartie.endormir();
     this.#rang = rang;
   }
@@ -336,7 +334,6 @@ export class Application {
   }
 
   #allerALAccueil(): void {
-    this.#son.tension(0);
     this.#enregistrer();
     this.#partie = null;
     this.#utilisation = null;
