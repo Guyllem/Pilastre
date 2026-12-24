@@ -260,6 +260,18 @@ test('« Recommencer » garde le bruit figé le temps de la question, et ne le r
   }
 });
 
+test('la fenêtre qui cède la main se tait, jusqu’à ce qu’on y revienne', async () => {
+  const page = await ouvrirAvecSonde({ musique: 0.6, effets: 1, animationsReduites: null }, situation(QUATRE_ASTRES));
+  await jouerOuReprendre(page);
+  await expect.poll(() => etat(page)).toBe('running');
+  await page.evaluate(() => localStorage.setItem('pilastre.main', '"une autre fenêtre"'));
+  const dialogue = page.getByRole('dialog', { name: 'La partie continue ailleurs' });
+  await dialogue.waitFor();
+  await expect.poll(() => etat(page)).toBe('suspended');
+  await dialogue.getByRole('button', { name: 'Accueil' }).click();
+  await expect.poll(() => etat(page)).toBe('running');
+});
+
 test('une pause pendant l’éclat d’une supernova fige aussi l’explosion', async () => {
   const r = fiche(11).rayon;
   const appui = HAUTEUR - r - Math.sqrt((2 * r) ** 2 - (LARGEUR - 2 * r) ** 2);
