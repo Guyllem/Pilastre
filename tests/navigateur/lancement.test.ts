@@ -97,6 +97,7 @@ test('sans stockage autorisé, le jeu prévient et garde la partie tant que la f
     };
   });
   await page.reload();
+  await page.waitForSelector('.accueil-alerte:not([hidden])');
   expect(await page.locator('.accueil-alerte').innerText()).toContain('refuse d’enregistrer');
   await jouerOuReprendre(page);
   await page.keyboard.press('Space');
@@ -147,7 +148,7 @@ test('« Tout effacer » efface vraiment, même quand le navigateur n’accepte 
   const { page } = jeu;
   await remplirLeStockage(page);
   await page.reload();
-  expect(await page.locator('.accueil-alerte').isVisible()).toBe(true);
+  await page.waitForSelector('.accueil-alerte:not([hidden])');
   await page.getByRole('button', { name: 'Réglages' }).click();
   await page.getByRole('button', { name: 'Tout effacer' }).click();
   await page.getByRole('dialog', { name: 'Effacer toutes les données ?' }).getByRole('button', { name: 'Tout effacer' }).click();
