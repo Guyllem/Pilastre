@@ -7,12 +7,13 @@ import type { Plugin } from 'vite';
 const NOM_DU_JEU = 'Pilastre.html';
 
 const LICENCES = {
+  Pilastre: 'LICENSE',
   'Moteur physique Planck.js': 'node_modules/planck/LICENSE.txt',
   'Police Galindo': 'src/ui/polices/LICENCE-galindo.txt',
   'Police Kiwi Maru': 'src/ui/polices/LICENCE-kiwi-maru.txt',
 };
 
-/** Joint au fichier livré les licences de ce qu'il embarque, comme elles le demandent. */
+/** Joint au fichier livré la licence du jeu et celles de ce qu'il embarque, comme elles le demandent. */
 function joindreLesLicences(): Plugin {
   return {
     name: 'pilastre:joindre-les-licences',
