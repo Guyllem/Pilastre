@@ -1374,9 +1374,20 @@ input[role='switch']:checked::before {
     font-size: 0.8125rem;
   }
 
+  .accueil-alerte {
+    font-size: 0.8125rem;
+  }
+
   .lien {
     padding: 0.08em 0;
     font-size: 1.25rem;
+  }
+}
+
+/* L'alerte de l'accueil doit se lire en entier : le logo lui cède de la place. */
+@media (max-height: 700px) and (min-aspect-ratio: 11/10) {
+  .logo:has(~ .accueil-alerte:not([hidden])) {
+    width: 30vh;
   }
 }
 

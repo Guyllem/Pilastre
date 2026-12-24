@@ -73,6 +73,15 @@ const ouvrirDialogue = (nom: string) => (page: Page) => page.getByRole('button',
 
 test.concurrent.for([
   ['accueil', '.accueil', async () => undefined],
+  ['accueil sans stockage', '.accueil', async (page: Page) => {
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('refusé', 'QuotaExceededError');
+      };
+    });
+    await page.reload();
+    await page.waitForSelector('.accueil-alerte:not([hidden])');
+  }],
   ['règles', 'dialog', ouvrirDialogue('Règles')],
   ['réglages', 'dialog', ouvrirDialogue('Réglages')],
   ['scores', '.scores', ouvrirDialogue('Scores')],
