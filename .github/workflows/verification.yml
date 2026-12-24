@@ -40,4 +40,5 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx vitest run --project navigateur
+      - run: npx vitest run --project navigateur-leger --reporter=verbose --reporter=github-actions
+        timeout-minutes: 15

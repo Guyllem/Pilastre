@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
-import { afterAll } from 'vitest';
+import { afterAll, inject } from 'vitest';
 import { pointDeChute } from '../../src/jeu/chute.ts';
 import { LARGEUR } from '../../src/jeu/constantes.ts';
 import { fiche } from '../../src/jeu/niveaux.ts';
@@ -13,6 +13,9 @@ import { Cadre } from '../../src/rendu/cadre.ts';
 
 /** Le fichier livré, ouvert exactement comme par un double-clic. */
 export const ADRESSE = pathToFileURL(resolve('Pilastre.html')).href;
+
+/** Sans carte graphique, Chrome en simule une et s'essouffle : mieux vaut lui dire de dessiner sans elle. */
+export const LANCEMENT = { channel: 'chrome', args: inject('sansCarteGraphique') ? ['--disable-gpu'] : [] };
 
 interface Options {
   largeur?: number;
@@ -57,8 +60,8 @@ export const effacerProfil = (profil: string): void => rmSync(profil, { recursiv
 export async function ouvrir({ largeur = 1280, hauteur = 720, profil, donnees, accelere = false, manuelle = false, tactile = false }: Options = {}): Promise<Jeu> {
   const viewport = { width: largeur, height: hauteur };
   const contexte = profil
-    ? await chromium.launchPersistentContext(profil, { channel: 'chrome', viewport })
-    : await (await (navigateur ??= chromium.launch({ channel: 'chrome' }))).newContext({ viewport, hasTouch: tactile });
+    ? await chromium.launchPersistentContext(profil, { ...LANCEMENT, viewport })
+    : await (await (navigateur ??= chromium.launch(LANCEMENT))).newContext({ viewport, hasTouch: tactile });
   if (donnees) {
     await contexte.addInitScript((entrees) => {
       if (localStorage.getItem('essai.pose')) return;
