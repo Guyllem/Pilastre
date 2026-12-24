@@ -15,4 +15,4 @@ Les bugs et les idées ont leur place dans les [issues](https://github.com/Guyll
 - Le jeu fonctionne hors ligne. Aucune ressource ne se charge depuis Internet, polices comprises.
 - Tout nouvel écran ou dessin suit [DESIGN.md](DESIGN.md).
 
-GitHub ne vérifie ni la fluidité ni le son, car ses machines n'ont ni carte graphique ni carte son. Ces deux mesures se font sur un vrai PC, avec `npm run test:navigateur`.
+GitHub ne vérifie ni la fluidité ni le son, car ses machines n'ont ni carte graphique ni carte son. Ces deux mesures se font sur un vrai PC, avec `npm run test:navigateur`. À l'inverse, `npx vitest run --project navigateur-leger` rejoue les parties comme GitHub, en ouvrant moins de pages à la fois : c'est utile sur une petite machine.
