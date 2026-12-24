@@ -139,9 +139,11 @@ test.concurrent('d’un palier au suivant, les boutons d’objets ne bougent pas
   for (const [cle, mesures] of hauteurs) expect(new Set(mesures).size, `${cle} : ${mesures}`).toBe(1);
 });
 
-test.concurrent('une annonce ne cache jamais l’astre prêt à tomber', async ({ expect }) => {
+test.concurrent('une annonce ne cache ni l’astre prêt à tomber, ni le suivant, ni la pause', async ({ expect }) => {
   const partie = situation([[1, 4.9, HAUTEUR - 0.38], [1, 5.64, HAUTEUR - 0.38]], { score: 1049, palier: 2, tour: 2, courant: 5, visee: 5 });
-  for (const [largeur, hauteur] of [[1280, 720], [1093, 512], [900, 560], [853, 480], [911, 427], [960, 410], [640, 480], [500, 500], [420, 800], [360, 640]] as const) {
+  for (const [largeur, hauteur] of [
+    [1280, 720], [1093, 512], [900, 560], [853, 480], [911, 427], [960, 410], [640, 480], [960, 950], [500, 500], [420, 800], [360, 640],
+  ] as const) {
     const jeu = await ouvrir({ largeur, hauteur, donnees: { ...DONNEES, 'pilastre.partie': partie } });
     const { page } = jeu;
     await jouerOuReprendre(page);
@@ -154,6 +156,7 @@ test.concurrent('une annonce ne cache jamais l’astre prêt à tomber', async (
     const astre = repere.versEcran(5, Y_LACHER);
     const dehors = Math.hypot(Math.max(x - astre.x, 0, astre.x - x - width), Math.max(y - astre.y, 0, astre.y - y - height));
     expect(dehors, `${largeur} × ${hauteur}`).toBeGreaterThan(fiche(5).rayon * repere.echelle);
+    expect(await page.evaluate(chevauchements, ['.bandeau', '.ensuite', '.pause']), `${largeur} × ${hauteur}`).toEqual([]);
     expect(await page.evaluate(debordements, '.partie'), `${largeur} × ${hauteur}`).toEqual([]);
     await jeu.fermer();
   }

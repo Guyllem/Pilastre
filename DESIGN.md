@@ -174,7 +174,7 @@ Il n'y a pas d'échelle d'espacement fixe : les marges suivent la fenêtre avec 
 - **Colonne d'objets de 267px ou moins** : le nom de l'objet passe sous l'icône.
 - **Texte long** : le bouton du dialogue reste collé en bas ; un fondu tramé et une flèche signalent la suite.
 
-**La règle de la boîte dégagée.** Rien ne recouvre un astre qui déborde ni celui que tient le satellite. Les messages courts se posent tout en haut, sur une ligne ; en une colonne, ils couvrent un instant le record.
+**La règle de la boîte dégagée.** Rien ne recouvre un astre qui déborde, ni celui que tient le satellite, ni l'astre suivant. Les messages courts se posent tout en haut de la zone de jeu, sur une ligne : ils ne couvrent un instant que le satellite.
 
 ## Elevation & Depth
 
