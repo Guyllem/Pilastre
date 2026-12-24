@@ -30,6 +30,10 @@ Les fruits de Suika Game deviennent onze astres vivants, dans l'ordre Pluton, Lu
 
 - Sauvegarde locale uniquement : pas de compte, pas de serveur, pas de base distante.
 - Partie en cours sauvegardée automatiquement et reprise à l'identique (astres, score, objets).
+- Une partie enregistrée par une version précédente du fichier reste jouable.
+- Si le navigateur cesse d'enregistrer, le jeu le dit et continue tant que la fenêtre est ouverte.
+- Ouvert dans deux fenêtres, le jeu ne se joue que dans la dernière ; l'autre se tait et propose de reprendre.
+- La pause fige le son avec l'image.
 - Dix meilleures parties datées, statistiques globales, réglages, effacement des données avec confirmation.
 - Règles courtes montrées à la première partie, consultables ensuite.
 - Interface entièrement en français.
