@@ -1,7 +1,9 @@
+import type { Page } from 'playwright';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { HAUTEUR } from '../../src/jeu/constantes.ts';
 import { fiche } from '../../src/jeu/niveaux.ts';
-import { ADRESSE, attendrePartie, auRepos, bonneAbscisse, cadre, creerProfil, effacerProfil, jouerOuReprendre, lacherEn, lirePalmares, lirePartie, ouvrir, surveiller, type Jeu } from './outils.ts';
+import type { SauvegardePartie } from '../../src/jeu/sauvegarde.ts';
+import { ADRESSE, attendrePartie, auRepos, bonneAbscisse, cadre, creerProfil, effacerProfil, fairePasser, jouerOuReprendre, lacherEn, lirePalmares, lirePartie, ouvrir, surveiller, type Jeu } from './outils.ts';
 import { QUATRE_ASTRES, situation } from './situations.ts';
 
 let profil: string;
@@ -14,17 +16,30 @@ afterEach(async () => {
   effacerProfil(profil);
 });
 
+/** Partie telle qu'elle est à cet instant : le jeu l'enregistre comme si la fenêtre se fermait. */
+async function etatExact(page: Page): Promise<SauvegardePartie> {
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  return (await lirePartie(page))!;
+}
+
 test('fermer le navigateur en pleine partie, le rouvrir : on retrouve tout', async () => {
-  jeu = await ouvrir({ profil, accelere: true, donnees: { 'pilastre.regles-vues': true } });
-  await jouerOuReprendre(jeu.page);
-  const repere = await cadre(jeu.page);
+  jeu = await ouvrir({ profil, manuelle: true, donnees: { 'pilastre.regles-vues': true } });
+  const premiere = jeu.page;
+  await jouerOuReprendre(premiere);
+  const repere = await cadre(premiere);
   for (let i = 0; i < 9; i++) {
-    const partie = await attendrePartie(jeu.page, (p) => p.courant !== null && p.bilan.lachers === i);
-    await lacherEn(jeu.page, repere, i % 3 === 0 ? 1 + ((i * 2.7) % 8) : bonneAbscisse(partie));
+    await fairePasser(premiere, 1.5);
+    await lacherEn(premiere, repere, i % 3 === 0 ? 1 + ((i * 2.7) % 8) : bonneAbscisse(await etatExact(premiere)));
   }
-  await jeu.page.keyboard.press('3');
-  await attendrePartie(jeu.page, (p) => p.onde > 0);
-  const avant = await attendrePartie(jeu.page, auRepos);
+  await fairePasser(premiere, 1.5);
+  await premiere.keyboard.press('3');
+  let avant = await etatExact(premiere);
+  expect(avant.onde).toBeGreaterThan(0);
+  for (let secondes = 0; secondes < 30 && !auRepos(avant); secondes++) {
+    await fairePasser(premiere, 1);
+    avant = await etatExact(premiere);
+  }
+  expect(avant.bilan.lachers).toBe(9);
   expect(avant.astres.length).toBeGreaterThan(2);
   expect(avant.objets.onde).toBe(0);
   await jeu.fermer();
