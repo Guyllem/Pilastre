@@ -31,8 +31,8 @@ jobs:
 
   navigateur:
     name: Parties dans Chrome
-    runs-on: windows-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -41,4 +41,3 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx vitest run --project navigateur-leger --reporter=verbose --reporter=github-actions
-        timeout-minutes: 15
