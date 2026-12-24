@@ -1,0 +1,1656 @@
+/* Une étiquette de boîte d'allumettes : aplats d'encre, filets de papier, angles francs. */
+
+@font-face {
+  font-family: 'Galindo';
+  src: url('./polices/galindo.woff2') format('woff2');
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Kiwi Maru';
+  font-weight: 500;
+  src: url('./polices/kiwi-maru-500.woff2') format('woff2');
+  font-display: block;
+}
+
+:root {
+  --nuit: #10262b;
+  --nuit-profonde: #0b1c20;
+  --nuit-claire: #2a4a4e;
+  --papier: #f4e7cb;
+  --papier-doux: #c9cfbd;
+  --vermillon: #e4532f;
+  --jaune: #f5b52e;
+
+  --titre: 'Galindo', 'Trebuchet MS', sans-serif;
+  --texte: 'Kiwi Maru', Georgia, serif;
+
+  --filet: 3px solid var(--papier);
+  --voile: radial-gradient(circle, var(--nuit-profonde) 1.7px, transparent 2.1px) 0 0 / 6px 6px, rgb(11 28 32 / 0.6);
+  --calage: cubic-bezier(0.25, 1.35, 0.45, 1);
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+  scrollbar-color: var(--papier-doux) var(--nuit-profonde);
+}
+
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--nuit);
+  color: var(--papier);
+  font: 500 1.0625rem/1.55 var(--texte);
+  letter-spacing: 0.005em;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+::selection {
+  background: var(--jaune);
+  color: var(--nuit);
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+h2,
+h3 {
+  font-family: var(--titre);
+  font-weight: 400;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px dashed var(--jaune);
+  outline-offset: 5px;
+}
+
+/* Lu par les lecteurs d'écran, invisible à l'œil. */
+.lecture {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.75em;
+  padding: 0.1em 0.45em 0.16em;
+  border: 1.5px solid currentColor;
+  font: 400 0.82em/1.4 var(--titre);
+  text-align: center;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#jeu {
+  position: fixed;
+  inset: 0;
+}
+
+.vignette {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 40px;
+  aspect-ratio: 1;
+}
+
+.vignette canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  pointer-events: none;
+}
+
+/* ---------- Boutons ----------
+   La plaque de couleur est imprimée un peu à côté de son filet. Au survol, elle se cale. */
+
+.bouton {
+  position: relative;
+  isolation: isolate;
+  padding: 0.62em 1.25em 0.68em;
+  font: 400 1.25rem/1.15 var(--titre);
+}
+
+.bouton::before,
+.bouton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.bouton::before {
+  background: var(--plaque);
+  translate: 3px 3px;
+  transition: translate 0.2s var(--calage);
+}
+
+.bouton::after {
+  border: 2px solid var(--papier);
+}
+
+.bouton:hover::before,
+.bouton:focus-visible::before {
+  translate: 0 0;
+}
+
+.bouton:active::before {
+  translate: -2px -2px;
+  transition-duration: 0.04s;
+}
+
+.bouton small {
+  display: block;
+  margin-top: 0.3em;
+  font: 500 0.9375rem/1.2 var(--texte);
+}
+
+.bouton.principal {
+  --plaque: var(--jaune);
+  color: var(--nuit);
+}
+
+.bouton.danger {
+  --plaque: var(--vermillon);
+  color: var(--nuit-profonde);
+}
+
+.bouton.neutre {
+  --plaque: var(--nuit-claire);
+}
+
+.bouton-icone {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 9px;
+  color: var(--papier);
+  transition: color 0.15s;
+}
+
+.bouton-icone:hover {
+  color: var(--jaune);
+}
+
+.bouton-icone svg {
+  width: 100%;
+  height: 100%;
+}
+
+.lien {
+  padding: 0.22em 0;
+  font: 400 1.5rem/1.2 var(--titre);
+  text-align: left;
+}
+
+.lien span {
+  background: linear-gradient(var(--vermillon), var(--vermillon)) 0 100% / 0 4px no-repeat;
+  padding-bottom: 5px;
+  transition: background-size 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lien:hover span,
+.lien:focus-visible span {
+  background-size: 100% 4px;
+}
+
+/* ---------- Accueil ---------- */
+
+/* Une étiquette pleine fenêtre, bordée de son double filet. */
+.accueil,
+.scores {
+  position: absolute;
+  inset: clamp(12px, 2.6vmin, 26px);
+  display: grid;
+  border: var(--filet);
+  outline: 1px solid var(--papier);
+  outline-offset: 4px;
+}
+
+.accueil {
+  grid-template-columns: minmax(330px, 38%) 1fr;
+}
+
+.accueil-texte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(20px, 5.5vh, 60px);
+  min-width: 0;
+  padding: clamp(18px, 4vmin, 48px) clamp(22px, 4.4vw, 84px);
+  border-right: var(--filet);
+}
+
+.logo {
+  position: relative;
+  width: min(100%, 440px, 62vh);
+}
+
+.logo svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.logo-filet path {
+  fill: var(--nuit);
+  stroke: var(--nuit);
+  stroke-width: 7;
+  stroke-linejoin: round;
+}
+
+.logo-papier path {
+  fill: var(--papier);
+  stroke: var(--papier);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+
+.logo-trame {
+  fill: var(--vermillon);
+}
+
+.logo-point {
+  position: absolute;
+  translate: -50% -50%;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(4px, 1.1vh, 10px);
+}
+
+.menu .bouton {
+  margin-bottom: clamp(8px, 2vh, 20px);
+  font-size: clamp(1.375rem, 2.9vh, 1.75rem);
+  text-align: left;
+}
+
+.accueil-alerte {
+  max-width: 40ch;
+  color: var(--jaune);
+  font-size: 0.9375rem;
+}
+
+.accueil-pile {
+  position: relative;
+  min-width: 0;
+  cursor: grab;
+}
+
+.nom-astre {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.15em 0.7em 0.22em;
+  background: var(--papier);
+  color: var(--nuit);
+  font: 400 1.0625rem/1.3 var(--titre);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.nom-astre.visible {
+  opacity: 1;
+}
+
+.mention {
+  position: absolute;
+  bottom: 0;
+  left: clamp(22px, 4.4vw, 84px);
+  translate: -10px 55%;
+  padding: 0 10px;
+  background: var(--nuit);
+  color: var(--papier-doux);
+  font-size: 0.875rem;
+}
+
+/* ---------- Partie ---------- */
+
+.partie {
+  --boite: calc((100dvh - 16px) * var(--proportions));
+  --ecart: clamp(14px, 3vw, 44px);
+  --cote: clamp(140px, (100vw - 24px - var(--boite)) / 2 - var(--ecart), 272px);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) / var(--cote) minmax(0, var(--boite)) var(--cote);
+  grid-template-areas:
+    'score zone pause'
+    'score zone ensuite'
+    'fusions zone objets';
+  justify-content: center;
+  column-gap: var(--ecart);
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.partie.en-visee {
+  cursor: crosshair;
+}
+
+.zone-jeu {
+  grid-area: zone;
+}
+
+.zone-jeu:focus-visible {
+  outline: none;
+}
+
+.panneau-score {
+  grid-area: score;
+  align-self: start;
+  padding-top: clamp(10px, 3vh, 34px);
+  text-align: right;
+}
+
+.score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0 0.4em;
+}
+
+.score-valeur {
+  font: 400 min(clamp(2.25rem, 6.4vh, 4rem), var(--cote) * 0.28) / 1 var(--titre);
+}
+
+.score-unite {
+  color: var(--papier-doux);
+}
+
+.record {
+  margin-top: 0.3em;
+  color: var(--papier-doux);
+}
+
+.record.battu {
+  color: var(--jaune);
+}
+
+.fusions {
+  grid-area: fusions;
+  align-self: end;
+  justify-self: end;
+  padding-bottom: clamp(14px, 4.4vh, 46px);
+}
+
+/* Jamais moins de 16 px : en dessous, on ne reconnaît plus personne. */
+.fusions li {
+  --taille: max(1.95vh * pow(1.135, var(--rang)), 16px * pow(1.085, var(--rang)));
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5em;
+  height: var(--taille);
+  color: var(--papier-doux);
+  opacity: 0.62;
+  transition: opacity 0.4s;
+}
+
+/* Le cerceau d'Uranus et les flammes du Soleil débordent de leur disque : on leur fait de la place. */
+.fusions li:nth-child(8) {
+  margin-block: calc(var(--taille) * 0.18);
+}
+
+.fusions li:nth-child(11) {
+  margin-top: calc(var(--taille) * 0.14);
+}
+
+.fusions li.atteint {
+  opacity: 1;
+}
+
+.fusions li.plus-grand {
+  color: var(--jaune);
+}
+
+.fusions .vignette {
+  order: 2;
+  width: var(--taille);
+  margin-inline: calc((9vh - var(--taille)) / 2);
+}
+
+.fusions-nom {
+  font-size: clamp(0.8125rem, 1.75vh, 1rem);
+  line-height: 1;
+}
+
+.pause {
+  position: relative;
+  grid-area: pause;
+  justify-self: end;
+  margin-top: clamp(4px, 1.6vh, 18px);
+}
+
+.ensuite {
+  grid-area: ensuite;
+  justify-self: start;
+  width: min(100%, 168px);
+  margin-top: clamp(0px, 1vh, 12px);
+  border: var(--filet);
+}
+
+.ensuite p {
+  padding: 0.18em 0.8em 0.26em;
+  background: var(--papier);
+  color: var(--nuit);
+  font: 400 1rem/1.3 var(--titre);
+}
+
+.ensuite-place {
+  height: clamp(74px, 14.5vh, 124px);
+}
+
+.panneau-objets {
+  grid-area: objets;
+  align-self: end;
+  container-type: inline-size;
+  padding-bottom: clamp(14px, 4.4vh, 46px);
+}
+
+.objets {
+  --intervalle: clamp(4px, 1.4vh, 14px);
+  display: grid;
+  gap: var(--intervalle);
+}
+
+.objet {
+  position: relative;
+  display: grid;
+  grid-template: auto auto / 52px 1fr auto;
+  grid-template-areas:
+    'icone nom touche'
+    'icone allumettes allumettes';
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 9px 12px 9px 10px;
+  border: 2px solid var(--nuit-claire);
+  text-align: left;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+/* Un bouton se saisit un peu au-delà de son cadre : le rater de peu ne doit ni lâcher un astre, ni prendre le voisin. */
+.objet::after,
+.pause::after {
+  content: '';
+  position: absolute;
+  inset: calc(-2px - var(--intervalle, 12px) / 2);
+}
+
+.objet:hover {
+  border-color: var(--papier);
+}
+
+.objet.actif {
+  border-color: var(--jaune);
+  background: var(--nuit-profonde);
+}
+
+.objet-icone {
+  grid-area: icone;
+  display: block;
+  width: 52px;
+  height: 52px;
+}
+
+.objet-icone svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.objet-nom {
+  grid-area: nom;
+  font: 400 1.0625rem/1.1 var(--titre);
+  text-wrap: balance;
+}
+
+.objet kbd {
+  grid-area: touche;
+  color: var(--papier-doux);
+}
+
+.objet.epuise .objet-icone {
+  filter: grayscale(1) brightness(0.72);
+}
+
+.objet.epuise .objet-nom {
+  color: var(--papier-doux);
+}
+
+.allumettes {
+  grid-area: allumettes;
+  display: flex;
+  gap: 6px;
+  height: 29px;
+}
+
+.allumette svg {
+  display: block;
+  height: 100%;
+}
+
+.allumette path {
+  fill: transparent;
+  stroke: var(--papier-doux);
+  stroke-width: 1.4;
+  stroke-dasharray: 2.4 2.2;
+  opacity: 0.55;
+}
+
+.allumette.neuve path {
+  stroke: none;
+  opacity: 1;
+}
+
+.allumette.neuve .allumette-bois {
+  fill: var(--papier);
+}
+
+.allumette.neuve .allumette-tete {
+  fill: var(--vermillon);
+}
+
+.objet.gagne .allumette.neuve {
+  animation: allumer 0.7s var(--calage);
+}
+
+.objet.refuse {
+  animation: refuser 0.34s;
+}
+
+@keyframes allumer {
+  0% {
+    scale: 1 0.2;
+  }
+  45% {
+    scale: 1.25 1.35;
+  }
+}
+
+@keyframes refuser {
+  20%,
+  60% {
+    translate: -5px 0;
+  }
+  40%,
+  80% {
+    translate: 5px 0;
+  }
+}
+
+/* Colonne étroite : le nom passe sous l'icône. */
+@container (max-width: 267px) {
+  .objet {
+    grid-template: auto auto / 40px 1fr auto;
+    grid-template-areas:
+      'icone allumettes touche'
+      'nom nom nom';
+    gap: 2px 10px;
+    padding: 6px 8px 8px;
+  }
+
+  .objet-icone {
+    width: 40px;
+    height: 40px;
+  }
+
+  .objet-nom {
+    font-size: clamp(0.8125rem, 8.6cqi, 0.9375rem);
+  }
+}
+
+/* La jauge du prochain palier est une allumette couchée : la flamme avance vers sa tête. */
+.palier {
+  margin-top: clamp(8px, 2vh, 20px);
+}
+
+/* Une seule ligne, même à six chiffres : les boutons au-dessus ne doivent pas bouger d'un palier à l'autre. */
+.palier-texte {
+  color: var(--papier-doux);
+  font-size: min(0.9375rem, 5.1cqi);
+}
+
+/* Toujours deux lignes dans une colonne étroite : les boutons ne sautent pas d'un palier à l'autre. */
+@container (max-width: 267px) {
+  .palier-texte {
+    align-content: end;
+    min-height: 2lh;
+    font-size: clamp(0.8125rem, 7.4cqi, 0.9375rem);
+    line-height: 1.35;
+  }
+}
+
+.palier-jauge {
+  position: relative;
+  height: 6px;
+  margin: 9px 10px 4px 0;
+  background: var(--nuit-claire);
+}
+
+.palier-jauge span {
+  position: absolute;
+  inset: 0;
+  background: var(--papier);
+  transform: scaleX(var(--avancement, 0));
+  transform-origin: 0 50%;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.palier-jauge::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -10px;
+  width: 19px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--vermillon);
+  translate: 0 -50%;
+}
+
+.bandeau,
+.consigne {
+  grid-area: zone;
+  align-self: start;
+  justify-self: center;
+  z-index: 2;
+}
+
+.bandeau {
+  margin-top: 6px;
+  padding: 0.3em 1em 0.4em;
+  background: var(--papier);
+  color: var(--nuit);
+  font: 400 1.125rem/1.25 var(--titre);
+  text-align: center;
+  opacity: 0;
+  translate: 0 -14px;
+  pointer-events: none;
+  transition: opacity 0.18s, translate 0.25s var(--calage);
+}
+
+.bandeau.visible {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* Une seule ligne, tout en haut : elle ne doit jamais cacher l'astre qui déborde. */
+.consigne {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 7px 7px 14px;
+  border: 2px solid var(--papier);
+  background: var(--nuit);
+  font: 400 clamp(0.9375rem, 2.3vh, 1.125rem)/1.2 var(--titre);
+  cursor: default;
+}
+
+.consigne .bouton {
+  flex: none;
+  padding: 0.4em 0.8em 0.48em;
+  font-size: 0.9375rem;
+}
+
+.en-visee .bandeau {
+  align-self: end;
+  margin-bottom: 6vh;
+}
+
+/* ---------- Étiquettes : dialogues et fin de partie ---------- */
+
+.dialogue {
+  width: min(520px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  padding: 7px;
+  border: var(--filet);
+  background: var(--nuit);
+  color: var(--papier);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.dialogue.etroit {
+  width: min(430px, calc(100vw - 28px));
+}
+
+.dialogue.large {
+  width: min(960px, calc(100vw - 28px));
+}
+
+.dialogue[open] {
+  animation: poser 0.28s var(--calage);
+}
+
+.dialogue::backdrop {
+  background: var(--voile);
+}
+
+@keyframes poser {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.dialogue-page {
+  position: relative;
+  padding: clamp(18px, 3.4vmin, 32px) clamp(18px, 3.6vmin, 36px) clamp(20px, 3.4vmin, 32px);
+  border: 1px solid var(--papier);
+}
+
+.dialogue-page h2 {
+  padding-right: 48px;
+  font-size: clamp(1.625rem, 3.6vmin, 2.125rem);
+}
+
+.dialogue-page h2 + * {
+  margin-top: 14px;
+}
+
+.dialogue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 18px;
+  margin-top: 26px;
+}
+
+/* Texte long : le bouton reste à portée pendant qu'on fait défiler. */
+.large .dialogue-actions {
+  position: sticky;
+  bottom: -7px;
+  margin-bottom: calc(-1 * clamp(20px, 3.4vmin, 32px));
+  padding-block: 14px 20px;
+  background: var(--nuit);
+}
+
+/* Tant qu'il reste du texte dessous, il se perd dans une trame et une flèche le dit. */
+.dialogue-suite {
+  display: none;
+}
+
+.large .dialogue-suite {
+  display: block;
+  align-self: center;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  color: var(--papier-doux);
+  rotate: -90deg;
+}
+
+.large .dialogue-actions:has(.dialogue-suite:not([hidden]))::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100%;
+  height: 42px;
+  background:
+    radial-gradient(circle, var(--nuit) 2.2px, transparent 2.7px) 0 0 / 6px 6px,
+    linear-gradient(transparent, var(--nuit));
+  mask: linear-gradient(transparent, #000 85%);
+  pointer-events: none;
+}
+
+.etroit .dialogue-actions {
+  flex-direction: column;
+}
+
+.etroit .bouton {
+  text-align: left;
+}
+
+.fermer {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.fin {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: clamp(70px, 14vh, 140px) 14px 14px;
+  background: var(--voile);
+  text-align: center;
+}
+
+.fin-etiquette {
+  width: min(452px, 100%);
+  padding: 7px;
+  border: var(--filet);
+  background: var(--nuit);
+  animation: poser 0.32s var(--calage);
+}
+
+.fin .dialogue-page {
+  padding-top: 0;
+}
+
+.fin-vignette {
+  --cote-vignette: clamp(92px, 19vh, 168px);
+  width: var(--cote-vignette);
+  margin-top: clamp(-120px, -12vh, -60px);
+}
+
+/* Le cerceau d'Uranus descend bien plus bas que son disque. */
+.fin-vignette[data-niveau='8'] {
+  margin-bottom: calc(var(--cote-vignette) * 0.19);
+}
+
+.fin .dialogue-page h2 {
+  position: relative;
+  margin-top: 14px;
+  padding: 0;
+}
+
+.fin.triomphe h2,
+.fin-ecart.battu {
+  color: var(--jaune);
+}
+
+.fin-raison {
+  margin-top: 6px;
+  color: var(--papier-doux);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.fin-score {
+  margin-top: 14px;
+  font: 400 clamp(2.75rem, 8vh, 4.25rem) / 1.05 var(--titre);
+}
+
+.fin-score span {
+  font: 500 1.0625rem/1 var(--texte);
+}
+
+.fin-ecart {
+  margin-top: 6px;
+}
+
+.fin-detail {
+  margin-top: 0.15em;
+  color: var(--papier-doux);
+}
+
+.fin .dialogue-actions {
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: clamp(8px, 2.6vw, 14px);
+}
+
+.fin .bouton {
+  padding-inline: clamp(0.55em, 2.6vw, 1em);
+  font-size: clamp(0.9375rem, 4vw, 1.125rem);
+}
+
+/* ---------- Scores ---------- */
+
+.scores {
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: clamp(8px, 2.6vh, 28px) max(clamp(10px, 3vw, 40px), (100% - 1040px) / 2) 0;
+}
+
+.scores-tete {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: clamp(8px, 2vh, 20px);
+}
+
+.scores-tete h2 {
+  font-size: clamp(1.875rem, 4.6vh, 2.75rem);
+}
+
+/* Un fond uni : une étoile du décor entre deux mots se lirait comme un point. */
+.scores-tete,
+.scores-contenu > * {
+  background: var(--nuit);
+}
+
+.scores-contenu {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(230px, 1fr);
+  align-content: start;
+  gap: 20px clamp(24px, 5vw, 64px);
+  overflow: auto;
+  padding-bottom: 28px;
+}
+
+.scores table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.scores caption,
+.scores h3 {
+  padding-bottom: 10px;
+  color: var(--papier-doux);
+  font: 500 1.0625rem/1.4 var(--texte);
+  text-align: left;
+}
+
+.scores td {
+  height: clamp(42px, 6.7vh, 58px);
+  padding: 0 10px 0 0;
+  border-top: 1px solid var(--nuit-claire);
+}
+
+.scores tr.nouvelle td {
+  color: var(--jaune);
+}
+
+.scores-rang {
+  width: 2.4em;
+  font: 400 1.25rem/1 var(--titre);
+}
+
+/* Assez grand pour que chacun garde son détail, avec la place des anneaux de Saturne. */
+.scores-astre .vignette {
+  width: clamp(34px, 4.6vh, 42px);
+  margin: 0 28px 0 10px;
+  vertical-align: middle;
+}
+
+.scores-points {
+  font: 400 1.375rem/1 var(--titre);
+  text-align: right;
+}
+
+.scores td.scores-date {
+  padding: 0;
+  color: var(--papier-doux);
+  font-size: 0.9375rem;
+  text-align: right;
+}
+
+.scores-stats dl div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0.5em 0;
+  border-top: 1px solid var(--nuit-claire);
+}
+
+.scores-stats dd {
+  font: 400 1.125rem/1.3 var(--titre);
+  text-align: right;
+}
+
+.scores-vide {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 26px;
+  max-width: 44ch;
+  margin: 12vh auto 0;
+  text-align: center;
+}
+
+.scores-vide .vignette {
+  width: 110px;
+}
+
+/* ---------- Règles ---------- */
+
+.regles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px clamp(24px, 4vw, 52px);
+}
+
+.regles-etapes {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+
+.regle-image {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 66px;
+  margin-bottom: 6px;
+}
+
+.regle-signe {
+  font: 400 1.5rem/1 var(--titre);
+}
+
+.regle-nova {
+  width: 66px;
+}
+
+/* Trois astres serrés en haut de la boîte : celui du milieu dépasse la bande du grattoir. */
+.regle-grattoir {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 3px;
+  width: 172px;
+  height: 66px;
+  border-inline: 5px solid var(--papier);
+  background: linear-gradient(var(--vermillon), var(--vermillon)) 0 14px / 100% 11px no-repeat;
+}
+
+.regles h3 {
+  font-size: 1.25rem;
+}
+
+.regles-cote > * + * {
+  margin-top: 12px;
+}
+
+.regles-cote > * + h3 {
+  margin-top: 24px;
+}
+
+.regles-objets {
+  display: grid;
+  gap: 10px;
+}
+
+.regles-objets li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.regles-objets .objet-icone {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.regles strong {
+  font: 400 1em/1.2 var(--titre);
+}
+
+.regles-touches div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0.32em 0;
+  border-top: 1px solid var(--nuit-claire);
+}
+
+/* ---------- Réglages ---------- */
+
+.reglage {
+  display: grid;
+  grid-template-columns: 6.5em 1fr 4em;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 0;
+  border-top: 1px solid var(--nuit-claire);
+}
+
+.reglage:first-child {
+  border-top: 0;
+}
+
+.reglage output {
+  font: 400 1.0625rem/1 var(--titre);
+  text-align: right;
+}
+
+.reglage small {
+  display: block;
+  color: var(--papier-doux);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.reglage.bascule,
+.reglage.effacement {
+  grid-template-columns: 1fr auto;
+}
+
+.reglage .bouton {
+  font-size: 1rem;
+}
+
+/* Le curseur est une allumette que l'on tire : le bois montre le volume, la tête se saisit. */
+input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: linear-gradient(to right, var(--papier) var(--valeur), var(--nuit-claire) var(--valeur)) center / 100% 8px no-repeat;
+  cursor: grab;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 30px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--vermillon);
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 30px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--vermillon);
+}
+
+/* L'interrupteur est un tiroir : ouvert, il montre du jaune. */
+input[role='switch'] {
+  appearance: none;
+  position: relative;
+  width: 62px;
+  height: 32px;
+  margin: 0;
+  border: 2px solid var(--papier);
+  background: var(--nuit-profonde);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+input[role='switch']::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 24px;
+  background: var(--papier);
+  transition: translate 0.2s var(--calage);
+}
+
+input[role='switch']:checked {
+  background: var(--jaune);
+}
+
+input[role='switch']:checked::before {
+  background: var(--nuit);
+  translate: 28px 0;
+}
+
+@media (max-height: 780px) and (min-aspect-ratio: 11/10) {
+  .regles-etapes {
+    gap: 12px;
+  }
+
+  .regle-image {
+    margin-bottom: 2px;
+  }
+
+  .regles-objets {
+    gap: 6px;
+  }
+
+  .regles-cote > * + * {
+    margin-top: 8px;
+  }
+
+  .regles-cote > * + h3 {
+    margin-top: 14px;
+  }
+
+  .regles-touches div {
+    padding-block: 0.16em;
+  }
+
+  .large .dialogue-actions {
+    margin-top: 14px;
+    padding-block: 10px 16px;
+  }
+}
+
+/* ---------- Petites hauteurs, en paysage ---------- */
+
+@media (max-height: 620px) and (min-aspect-ratio: 11/10) {
+  /* Retiré de la vue seulement : un lecteur d'écran doit encore pouvoir le dire. */
+  .fusions-nom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .fusions {
+    padding-bottom: 12px;
+  }
+
+  .objet {
+    grid-template-columns: 36px 1fr auto;
+    padding: 5px 8px;
+  }
+
+  .objet-icone {
+    width: 36px;
+    height: 36px;
+  }
+
+  .objet-nom {
+    font-size: 0.9375rem;
+  }
+
+  .allumettes {
+    height: 17px;
+  }
+
+  @container (max-width: 267px) {
+    .objet {
+      grid-template-columns: 28px 1fr auto;
+      gap: 1px 10px;
+      padding: 3px 8px 5px;
+    }
+
+    .objet-icone {
+      width: 28px;
+      height: 28px;
+    }
+
+    .objet-nom {
+      font-size: clamp(0.8125rem, 8.6cqi, 0.9375rem);
+    }
+  }
+
+  .ensuite {
+    width: 116px;
+  }
+
+  .ensuite p {
+    font-size: 0.875rem;
+  }
+
+  .ensuite-place {
+    height: clamp(58px, 14.5vh, 90px);
+  }
+
+  .objets {
+    --intervalle: 5px;
+  }
+
+  .panneau-objets {
+    padding-bottom: 12px;
+  }
+
+  .palier {
+    margin-top: 8px;
+  }
+
+  .palier-texte {
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+
+  .palier-jauge {
+    margin-top: 6px;
+  }
+
+  /* Sur une ligne, tout en haut : il y a peu de place avant l'astre prêt à tomber. */
+  .bandeau {
+    margin-top: 0;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
+  .menu .bouton {
+    padding-inline: 1em;
+    font-size: 1.25rem;
+    white-space: nowrap;
+  }
+
+  .menu .bouton small {
+    margin-top: 0.1em;
+    font-size: 0.8125rem;
+  }
+
+  .accueil-alerte {
+    font-size: 0.8125rem;
+  }
+
+  .lien {
+    padding: 0.08em 0;
+    font-size: 1.25rem;
+  }
+}
+
+/* L'alerte de l'accueil doit se lire en entier : le logo lui cède de la place. */
+@media (max-height: 700px) and (min-aspect-ratio: 11/10) {
+  .logo:has(~ .accueil-alerte:not([hidden])) {
+    width: 30vh;
+  }
+}
+
+/* Fenêtre très basse, comme un quart d'écran : tout le menu doit rester à portée. */
+@media (max-height: 460px) and (min-aspect-ratio: 11/10) {
+  .logo {
+    width: min(100%, 44vh);
+  }
+
+  .accueil-texte {
+    gap: 8px;
+    padding-block: 10px;
+  }
+
+  .ensuite-place {
+    height: 46px;
+  }
+}
+
+@media (max-width: 780px) and (min-aspect-ratio: 11/10) {
+  .score {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
+
+/* ---------- Fenêtre étroite ou en hauteur ---------- */
+
+@media (max-aspect-ratio: 11/10) {
+  .accueil {
+    grid-template: auto minmax(0, 1fr) / 1fr;
+  }
+
+  .accueil-texte {
+    justify-content: start;
+    gap: clamp(14px, 3vh, 34px);
+    border-right: 0;
+    border-bottom: var(--filet);
+  }
+
+  .logo {
+    width: min(68%, 330px, 34vh);
+  }
+
+  .menu .bouton {
+    font-size: 1.375rem;
+  }
+
+  .lien {
+    font-size: 1.25rem;
+  }
+
+  .partie {
+    grid-template: auto minmax(0, 1fr) auto auto / 1fr auto auto;
+    grid-template-areas:
+      'score ensuite pause'
+      'zone zone zone'
+      'objets objets objets'
+      'fusions fusions fusions';
+    gap: 6px 10px;
+    padding: 8px 10px 10px;
+  }
+
+  .panneau-score {
+    padding-top: 4px;
+    text-align: left;
+  }
+
+  .score {
+    justify-content: flex-start;
+  }
+
+  .score-valeur {
+    font-size: clamp(1.875rem, 8vw, 3rem);
+  }
+
+  .record {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+
+  .ensuite {
+    display: flex;
+    align-self: start;
+    width: auto;
+    margin: 0;
+  }
+
+  .ensuite p {
+    align-content: center;
+    font-size: 0.875rem;
+  }
+
+  .ensuite-place {
+    width: 62px;
+    height: 62px;
+  }
+
+  .pause {
+    margin-top: 4px;
+  }
+
+  /* La consigne prend la place du score, le temps de choisir : elle ne cache ainsi aucun astre. */
+  .consigne {
+    grid-area: 1 / 1 / 2 / -1;
+    place-self: stretch;
+    justify-content: center;
+  }
+
+  /* Entre « Ensuite », qui doit rester visible, et l'astre prêt à tomber. */
+  .bandeau {
+    margin-top: -6px;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
+  .fusions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: stretch;
+    gap: clamp(2px, 1vw, 10px);
+    padding: 0;
+  }
+
+  .fusions li {
+    --taille: calc(min(4.3vw, 22px) * pow(1.065, var(--rang)));
+  }
+
+  .fusions li:nth-child(n) {
+    margin-block: 0;
+  }
+
+  .fusions li:nth-child(9) {
+    margin-inline: calc(var(--taille) * 0.36);
+  }
+
+  .fusions li:nth-child(11) {
+    margin-inline: calc(var(--taille) * 0.14);
+  }
+
+  .fusions .vignette {
+    margin: 0;
+  }
+
+  /* Retiré de la vue seulement : un lecteur d'écran doit encore pouvoir le dire. */
+  .fusions-nom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .panneau-objets {
+    padding: 0;
+  }
+
+  .objets {
+    --intervalle: 8px;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .objet {
+    grid-template: auto auto / 38px 1fr;
+    grid-template-areas:
+      'icone allumettes'
+      'nom nom';
+    gap: 2px 12px;
+    padding: 6px 5px 8px 6px;
+  }
+
+  .objet-icone {
+    width: 38px;
+    height: 38px;
+  }
+
+  .objet-nom {
+    font-size: clamp(0.6875rem, 2.9vw, 1rem);
+  }
+
+  .objet kbd {
+    display: none;
+  }
+
+  .palier {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 12px;
+    margin-top: 6px;
+  }
+
+  .palier-jauge {
+    margin: 0 10px 0 0;
+  }
+
+  .scores-contenu,
+  .regles {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Petite fenêtre carrée : les objets se réduisent à leur icône, pour laisser la place à la boîte. */
+@media (max-aspect-ratio: 11/10) and (max-height: 560px) {
+  .ensuite-place {
+    width: 50px;
+    height: 50px;
+  }
+
+  .bandeau {
+    font-size: 0.875rem;
+  }
+
+  .objet {
+    grid-template: auto / 30px 1fr;
+    grid-template-areas: 'icone allumettes';
+    padding: 3px 6px;
+  }
+
+  .objet-icone {
+    width: 30px;
+    height: 30px;
+  }
+
+  .objet-nom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .allumettes {
+    height: 24px;
+  }
+}
+
+@media (max-width: 520px) {
+  .scores-date {
+    font-size: 0.8125rem;
+  }
+
+  .scores-astre .vignette {
+    margin: 0 14px 0 8px;
+  }
+
+  .scores-astre span:last-child {
+    display: none;
+  }
+
+  .reglage {
+    grid-template-columns: 4.6em 1fr 3.6em;
+    gap: 10px;
+  }
+}
+
+/* ---------- Animations réduites ---------- */
+
+.animations-reduites *,
+.animations-reduites *::before,
+.animations-reduites *::after,
+.animations-reduites ::backdrop {
+  animation-duration: 0.01s !important;
+  transition-duration: 0.01s !important;
+}

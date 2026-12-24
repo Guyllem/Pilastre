@@ -1,0 +1,44 @@
+name: Vérification
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regles:
+    name: Types, règles et fichier livré
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run construire
+      - name: Pilastre.html correspond au code
+        run: git diff --exit-code --stat -- Pilastre.html
+
+  navigateur:
+    name: Parties dans Chrome
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --project navigateur-leger --reporter=verbose --reporter=github-actions
+        timeout-minutes: 15
