@@ -414,8 +414,11 @@ test.concurrent('« Rejouer » demande avant d’écraser la partie commencée d
       await autre.waitForTimeout(800);
     }
     await page.bringToFront();
-    await page.getByRole('button', { name: 'Rejouer' }).click();
-    await page.getByRole('dialog', { name: 'Commencer une nouvelle partie ?' }).waitFor();
+    /* L'écran de fin ignore les tout premiers clics, et son horloge s'est arrêtée tant que l'autre fenêtre était devant. */
+    await expect.poll(async () => {
+      await page.getByRole('button', { name: 'Rejouer' }).click();
+      return page.getByRole('dialog', { name: 'Commencer une nouvelle partie ?' }).isVisible();
+    }, { timeout: 8000 }).toBe(true);
     expect(await lachers(page)).toBe(2);
     await page.getByRole('button', { name: 'Nouvelle partie' }).click();
     await page.waitForTimeout(400);
