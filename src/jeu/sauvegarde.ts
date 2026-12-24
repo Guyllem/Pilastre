@@ -67,6 +67,7 @@ export interface Bilan {
 export interface SauvegardePartie {
   version: 1;
   astres: AstreSauve[];
+  /** Vide pour une partie enregistrée avant que le jeu les garde : elle se reprend quand même. */
   appuis: Appui[];
   prochainId: number;
   score: number;
@@ -173,7 +174,7 @@ export function lireSauvegarde(v: unknown): SauvegardePartie | null {
   if (!estObjet(v) || v.version !== 1) return null;
 
   const astres = lireListe(v.astres, lireAstre);
-  const appuis = lireListe(v.appuis, lireAppui);
+  const appuis = lireListe(v.appuis ?? [], lireAppui);
   const effondrements = lireListe(v.effondrements, lireEffondrement);
   const objets = lireReserve(v.objets);
   const bilan = lireBilan(v.bilan);

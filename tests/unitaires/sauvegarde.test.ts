@@ -186,6 +186,10 @@ describe('lireSauvegarde refuse une sauvegarde abîmée', () => {
     expect(lireSauvegarde(saine())).toEqual(saine());
   });
 
+  test('accepte une partie enregistrée avant que le jeu garde les forces de contact', () => {
+    expect(lireSauvegarde({ ...saine(), appuis: undefined })).toEqual({ ...saine(), appuis: [] });
+  });
+
   test.each([
     ['rien', () => null],
     ['un texte', () => 'bonjour'],
