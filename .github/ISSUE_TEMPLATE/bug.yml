@@ -1,0 +1,23 @@
+name: Signaler un bug
+description: Quelque chose ne marche pas comme prévu dans le jeu.
+labels: [bug]
+body:
+  - type: textarea
+    id: probleme
+    attributes:
+      label: Ce qui se passe
+      description: Ce que tu faisais, ce qui est arrivé, et ce que tu attendais.
+    validations:
+      required: true
+  - type: input
+    id: navigateur
+    attributes:
+      label: Navigateur et système
+      placeholder: Chrome 143 sous Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: Captures d'écran ou messages de la console
+      description: Facultatif. La console s'ouvre avec F12.
