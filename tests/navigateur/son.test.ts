@@ -230,6 +230,7 @@ test('partir de la pause vers un autre écran rend la musique, pas la fin du bru
     const page = await ouvrirAvecSonde({ musique, effets: 1, animationsReduites: null }, situation(QUATRE_ASTRES));
     await pauseEnPleineOnde(page);
     await page.getByRole('dialog', { name: 'Pause' }).getByRole('button', { name: bouton }).click();
+    await expect.poll(() => etat(page), bouton).toBe('running');
     await page.waitForTimeout(400);
     if (musique) expect(await ecouter(page, 2500), bouton).toBeGreaterThan(0.002);
     else expect(await ecouter(page, 900), bouton).toBeLessThan(0.02);
@@ -247,7 +248,10 @@ test('« Recommencer » garde le bruit figé le temps de la question, et ne le r
     await question.waitFor();
     expect(await ecouter(page, 600), 'pendant la question').toBeLessThan(MUET);
     await question.getByRole('button', { name: reponse }).click();
-    await page.waitForTimeout(attendu ? 0 : 300);
+    if (!attendu) {
+      await expect.poll(() => etat(page), reponse).toBe('running');
+      await page.waitForTimeout(300);
+    }
     const crete = await ecouter(page, 900);
     if (attendu) expect(crete, reponse).toBeGreaterThan(GRONDEMENT);
     else expect(crete, reponse).toBeLessThan(0.02);
