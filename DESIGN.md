@@ -147,7 +147,7 @@ Une palette d'imprimeur, courte et chaude sur fond sombre. La source est `src/re
 **Display Font:** Galindo (repli Trebuchet MS)
 **Body Font:** Kiwi Maru 500 (repli Georgia)
 
-**Character:** Galindo est irrégulière et ronde, comme un lettrage d'emballage. Kiwi Maru, à empattements doux, porte les phrases. Les deux polices sont embarquées dans le fichier, en une seule graisse chacune.
+**Character:** Galindo est irrégulière et ronde, comme un lettrage d'emballage. Kiwi Maru, à empattements doux, porte les phrases. Les deux polices sont embarquées dans le fichier, en une seule graisse chacune. Kiwi Maru est réduite aux caractères latins. Galindo reste entière, car sa licence réserve son nom à la version d'origine.
 
 ### Hierarchy
 - **Display** : le score en cours, sans jamais dépasser 28 % de la largeur de sa colonne : six chiffres y tiennent. En fin de partie, il monte à `clamp(2.75rem, 8vh, 4.25rem)`.
