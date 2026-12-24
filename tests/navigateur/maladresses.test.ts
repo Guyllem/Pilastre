@@ -94,6 +94,22 @@ test.concurrent('à l’accueil, un double-clic sur « Réglages » ne change au
     }
   }));
 
+test.concurrent('deux clics rapprochés sur un même interrupteur comptent tous les deux',
+  avec(POSEE, MOYEN, async ({ page }, expect) => {
+    await page.getByRole('button', { name: 'Réglages' }).click();
+    const interrupteur = page.getByLabel('Réduire les animations');
+    const etats = await interrupteur.evaluateHandle((entree: HTMLInputElement) => {
+      const vus: boolean[] = [];
+      entree.addEventListener('change', () => vus.push(entree.checked));
+      return vus;
+    });
+    for (const cible of [interrupteur, page.getByText('Réduire les animations')]) {
+      await doubleClic(page, cible);
+      await page.waitForTimeout(550);
+    }
+    expect(await etats.jsonValue()).toEqual([true, false, true, false]);
+  }));
+
 test.concurrent('un double-clic sur un objet ouvre sa visée, et la laisse ouverte',
   avec(POSEE, MOYEN, async ({ page }, expect) => {
     await jouerOuReprendre(page);
