@@ -1,5 +1,5 @@
 import { TOUS_LES_NIVEAUX, fiche, type Niveau } from '../../jeu/niveaux.ts';
-import { MAX_PAR_OBJET, OBJETS, palier, type Objet } from '../../jeu/objets.ts';
+import { MAX_PAR_OBJET, OBJETS, type Objet } from '../../jeu/objets.ts';
 import type { Partie } from '../../jeu/partie.ts';
 import type { DessinAstres } from '../../rendu/astres/contrat.ts';
 import { Cadre } from '../../rendu/cadre.ts';
@@ -166,8 +166,7 @@ export class EcranPartie {
       element.setAttribute('aria-label', `${nom}, ${accorder(reste, 'exemplaire')}. ${effet}`);
     }
 
-    const { points, objet } = partie.prochainPalier;
-    const depart = pointsDuPalierPrecedent(points);
+    const { depart, points, objet } = partie.prochainPalier;
     this.#palierTexte.textContent = objet
       ? `Prochaine ${TEXTES_DES_OBJETS[objet].court} à ${accorder(points, 'point')}`
       : 'Réserves pleines';
@@ -234,11 +233,4 @@ export class EcranPartie {
     this.#score.textContent = nombre(this.#affiche.score);
     this.#unite.textContent = this.#affiche.score >= 2 ? 'points' : 'point';
   }
-}
-
-/** Score auquel commence l'intervalle qui mène au palier donné. */
-function pointsDuPalierPrecedent(points: number): number {
-  let i = 0;
-  while (palier(i) < points) i++;
-  return i === 0 ? 0 : palier(i - 1);
 }
