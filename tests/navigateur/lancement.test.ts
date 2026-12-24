@@ -121,7 +121,10 @@ test('si le stockage se remplit en pleine partie, le jeu prévient aussitôt, et
     await page.keyboard.press('Space');
     await page.waitForTimeout(700);
   }
-  expect((await annonces()).filter((texte) => texte.includes('n’enregistre plus'))).toHaveLength(1);
+  await page.locator('.bandeau.visible').waitFor({ state: 'detached' });
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(300);
+  expect((await annonces()).filter((texte) => texte.includes('n’enregistre plus')), 'une fois, pas à chaque sauvegarde').toHaveLength(1);
   await page.keyboard.press('Escape');
   const pause = await page.getByRole('dialog', { name: 'Pause' }).innerText();
   expect(pause).toContain('perdus à la fermeture');
