@@ -1,4 +1,6 @@
-import { resolve } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { afterAll } from 'vitest';
@@ -42,6 +44,15 @@ let navigateur: Promise<Browser> | null = null;
 afterAll(async () => {
   await (await navigateur)?.close();
 });
+
+/**
+ * Dossier pour un vrai profil de Chrome, comme celui d'un joueur. Il en faut un dès qu'un test ouvre deux
+ * fenêtres : dans un Chrome tout juste lancé, la première page d'un profil temporaire écrit parfois dans
+ * un stockage que les autres ne voient pas.
+ */
+export const creerProfil = (): string => mkdtempSync(join(tmpdir(), 'pilastre-'));
+
+export const effacerProfil = (profil: string): void => rmSync(profil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
 export async function ouvrir({ largeur = 1280, hauteur = 720, profil, donnees, accelere = false, manuelle = false, tactile = false }: Options = {}): Promise<Jeu> {
   const viewport = { width: largeur, height: hauteur };

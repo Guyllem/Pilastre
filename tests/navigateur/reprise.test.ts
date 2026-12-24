@@ -1,20 +1,17 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { HAUTEUR } from '../../src/jeu/constantes.ts';
 import { fiche } from '../../src/jeu/niveaux.ts';
-import { ADRESSE, attendrePartie, auRepos, bonneAbscisse, cadre, jouerOuReprendre, lacherEn, lirePalmares, lirePartie, ouvrir, surveiller, type Jeu } from './outils.ts';
+import { ADRESSE, attendrePartie, auRepos, bonneAbscisse, cadre, creerProfil, effacerProfil, jouerOuReprendre, lacherEn, lirePalmares, lirePartie, ouvrir, surveiller, type Jeu } from './outils.ts';
 import { QUATRE_ASTRES, situation } from './situations.ts';
 
 let profil: string;
 let jeu: Jeu;
 beforeEach(() => {
-  profil = mkdtempSync(join(tmpdir(), 'pilastre-'));
+  profil = creerProfil();
 });
 afterEach(async () => {
   await jeu.fermer().catch(() => undefined);
-  rmSync(profil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  effacerProfil(profil);
 });
 
 test('fermer le navigateur en pleine partie, le rouvrir : on retrouve tout', async () => {

@@ -2,21 +2,33 @@ import type { Locator, Page } from 'playwright';
 import { test, type ExpectStatic, type TestContext } from 'vitest';
 import { LARGEUR } from '../../src/jeu/constantes.ts';
 import type { SauvegardePartie } from '../../src/jeu/sauvegarde.ts';
-import { ADRESSE, attendrePartie, cadre, fairePasser, jouerOuReprendre, lirePalmares, lirePartie, lireStockage, ouvrir, surveiller, type Jeu } from './outils.ts';
+import { ADRESSE, attendrePartie, cadre, creerProfil, effacerProfil, fairePasser, jouerOuReprendre, lirePalmares, lirePartie, lireStockage, ouvrir, surveiller, type Jeu } from './outils.ts';
 import { QUATRE_ASTRES, auBordDeLaDefaite, situation } from './situations.ts';
 
 /** Un geste de trop, trop rapide ou à côté ne doit jamais rien coûter au joueur. */
 
 type Essai = (jeu: Jeu, expect: ExpectStatic) => Promise<void>;
 
-function avec(partie: SauvegardePartie, [largeur, hauteur]: readonly [number, number], essai: Essai, manuelle = false) {
+function avec(partie: SauvegardePartie, [largeur, hauteur]: readonly [number, number], essai: Essai, manuelle = false, profil?: string) {
   return async ({ expect }: Pick<TestContext, 'expect'>): Promise<void> => {
-    const jeu = await ouvrir({ largeur, hauteur, manuelle, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': partie } });
+    const jeu = await ouvrir({ largeur, hauteur, manuelle, profil, donnees: { 'pilastre.regles-vues': true, 'pilastre.partie': partie } });
     try {
       await essai(jeu, expect);
       expect(jeu.plaintes).toEqual([]);
     } finally {
       await jeu.fermer();
+    }
+  };
+}
+
+/** Test à deux fenêtres, qui partagent un vrai profil. */
+function aDeux(partie: SauvegardePartie, essai: Essai) {
+  return async (contexte: Pick<TestContext, 'expect'>): Promise<void> => {
+    const profil = creerProfil();
+    try {
+      await avec(partie, MOYEN, essai, false, profil)(contexte);
+    } finally {
+      effacerProfil(profil);
     }
   };
 }
@@ -332,7 +344,7 @@ async function reprendreDansUneAutre(jeu: Jeu): Promise<Page> {
 }
 
 test.concurrent('« La partie continue ailleurs » : Échap répétée ne fige pas la fenêtre',
-  avec(POSEE, MOYEN, async (jeu, expect) => {
+  aDeux(POSEE, async (jeu, expect) => {
     const { page } = jeu;
     await jouerOuReprendre(page);
     await reprendreDansUneAutre(jeu);
@@ -348,7 +360,7 @@ test.concurrent('« La partie continue ailleurs » : Échap répétée ne fige p
   }));
 
 test.concurrent('céder la main pendant une pause ne laisse aucun dialogue derrière soi',
-  avec(POSEE, MOYEN, async (jeu, expect) => {
+  aDeux(POSEE, async (jeu, expect) => {
     const { page } = jeu;
     await jouerOuReprendre(page);
     await page.keyboard.press('Escape');
@@ -374,7 +386,7 @@ test.concurrent('demander la pause à l’instant où la main passe ailleurs n�
   }));
 
 test.concurrent('confirmer une nouvelle partie ne ressuscite pas celle que l’autre fenêtre a effacée',
-  avec(POSEE, MOYEN, async (jeu, expect) => {
+  aDeux(POSEE, async (jeu, expect) => {
     const { page } = jeu;
     await page.getByRole('button', { name: 'Nouvelle partie' }).click();
     const autre = await jeu.contexte.newPage();
@@ -392,7 +404,7 @@ test.concurrent('confirmer une nouvelle partie ne ressuscite pas celle que l’a
   }));
 
 test.concurrent('« Rejouer » demande avant d’écraser la partie commencée dans une autre fenêtre',
-  avec(auBordDeLaDefaite(), MOYEN, async (jeu, expect) => {
+  aDeux(auBordDeLaDefaite(), async (jeu, expect) => {
     const { page } = jeu;
     await jouerOuReprendre(page);
     await page.waitForSelector('.fin:not([hidden])');
