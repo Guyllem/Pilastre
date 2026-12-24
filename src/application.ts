@@ -588,7 +588,7 @@ export class Application {
    */
   #ouvrirLaPause(): void {
     if (!this.#joue) return;
-    this.#annulerLaVisee();
+    if (this.#utilisation?.phase === 'visee') this.#quitterLaVisee();
     this.#enregistrer();
     if (this.#dispossede) return;
     this.#son.figer();

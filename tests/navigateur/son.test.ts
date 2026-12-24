@@ -211,6 +211,20 @@ test('dans la pause, ni un geste ni un autre onglet ne réveillent le bruit fig�
   expect(await ecouter(page, 900)).toBeGreaterThan(GRONDEMENT);
 });
 
+test('mettre en pause pendant une visée ne laisse aucun bruit à la reprise', async () => {
+  const page = await ouvrirAvecSonde({ musique: 0, effets: 1, animationsReduites: null }, situation(QUATRE_ASTRES));
+  await jouerOuReprendre(page);
+  await expect.poll(() => etat(page)).toBe('running');
+  await page.waitForTimeout(900);
+  await page.keyboard.press('1');
+  await page.waitForTimeout(900);
+  await page.keyboard.press('p');
+  await page.getByRole('dialog', { name: 'Pause' }).waitFor();
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Escape');
+  expect(await ecouter(page, 600)).toBeLessThan(MUET);
+});
+
 test('partir de la pause vers un autre écran rend la musique, pas la fin du bruit', async () => {
   for (const [bouton, musique] of [['Réglages', 1], ['Règles', 0], ['Accueil', 0]] as const) {
     const page = await ouvrirAvecSonde({ musique, effets: 1, animationsReduites: null }, situation(QUATRE_ASTRES));
