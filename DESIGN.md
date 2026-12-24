@@ -92,11 +92,11 @@ components:
     padding: "0.3em 1em 0.4em"
 ---
 
-# Design System: Pilastre
+# Système visuel de Pilastre
 
-## Overview
+## Vue d'ensemble
 
-**Creative North Star: "L'étiquette de boîte d'allumettes"**
+**Idée directrice : « L'étiquette de boîte d'allumettes »**
 
 Tout le jeu a l'air imprimé : des aplats d'encre, un trait sombre, des trames de points et un papier crème. Trois encres de couleur (jaune, vermillon, bleu) sont posées sur un fond nuit. Les autres teintes viennent de leur superposition ou d'une encre éclaircie.
 
@@ -104,27 +104,27 @@ Les astres sont les seuls personnages, et ce qu'on voit en premier. L'interface 
 
 Les objets de l'interface viennent de la boîte d'allumettes : la limite de jeu est un grattoir, les réserves se comptent en allumettes, la jauge et les curseurs sont des allumettes couchées. Le mouvement vient de l'imprimerie : une encre arrive décalée, puis se cale.
 
-**Key Characteristics:**
+**En bref :**
 - Fond nuit, texte et filets de papier crème.
 - Trois encres, leurs surimpressions et quelques teintes tramées.
 - Ombres en trame de points, jamais en flou.
 - Angles droits partout, sauf la tête des allumettes.
 - Onze astres de la même famille, chacun avec un détail et un caractère à lui.
 
-## Colors
+## Couleurs
 
 Une palette d'imprimeur, courte et chaude sur fond sombre. La source est `src/rendu/encres.ts` ; `src/ui/styles.css` en répète une partie sous forme de variables, et un test vérifie qu'elles restent identiques.
 
-### Primary
+### Principale
 - **Jaune** : l'action et ce qui mérite l'attention. Bouton principal, contour du focus, objet en cours d'usage, interrupteur allumé, record battu, plus grand astre atteint. Aussi l'encre de Saturne et du Soleil.
 
-### Secondary
+### Secondaire
 - **Vermillon** : le danger. Bouton qui détruit pour de bon, grattoir qui chauffe, viseur de la météorite. C'est aussi l'encre d'accent de la boîte : tête d'allumette, filets des parois, trame du logo, soulignement des liens au survol, joues des astres.
 
-### Tertiary
+### Tertiaire
 - **Bleu** : réservé aux dessins (Neptune, ombre de la Terre, onde gravitationnelle). Aucun élément d'interface n'est bleu.
 
-### Neutral
+### Neutres
 - **Nuit** : fond de page, fond des dialogues, trait de tous les dessins, texte posé sur du jaune ou du papier.
 - **Nuit profonde** : intérieur de la boîte, objet actif, voile derrière les dialogues, texte posé sur du vermillon.
 - **Nuit claire** : bouton neutre, séparateurs, partie vide des jauges, cadre des objets au repos.
@@ -135,33 +135,33 @@ Une palette d'imprimeur, courte et chaude sur fond sombre. La source est `src/re
 - **Surimpressions** : jaune + vermillon = orange ; jaune + bleu = vert ; vermillon + bleu = brun. Le mélange apparaît vraiment quand les encres se décalent.
 - **Trames sur papier** : rose, paille, ciel, opaline, cendre. Elles servent aux astres, aux objets et aux effets, pas à l'interface.
 
-### Named Rules
+### Règles
 **La règle de la palette fermée.** Une couleur absente d'`encres.ts` n'entre pas dans un dessin. On choisit une encre de la liste, au besoin avec de la transparence.
 
 **La règle du jaune.** Un seul bouton jaune par écran ou dialogue : l'action attendue.
 
 **La règle du vermillon.** Un bouton vermillon détruit définitivement, et le clavier se place d'abord sur le choix prudent. Le vermillon ne sert jamais à écrire : sur la nuit, son contraste n'est que de 4,2.
 
-## Typography
+## Typographie
 
-**Display Font:** Galindo (repli Trebuchet MS)
-**Body Font:** Kiwi Maru 500 (repli Georgia)
+**Titres :** Galindo (repli Trebuchet MS)
+**Textes :** Kiwi Maru 500 (repli Georgia)
 
-**Character:** Galindo est irrégulière et ronde, comme un lettrage d'emballage. Kiwi Maru, à empattements doux, porte les phrases. Les deux polices sont embarquées dans le fichier, en une seule graisse chacune. Kiwi Maru est réduite aux caractères latins. Galindo reste entière, car sa licence réserve son nom à la version d'origine.
+**Caractère :** Galindo est irrégulière et ronde, comme un lettrage d'emballage. Kiwi Maru, à empattements doux, porte les phrases. Les deux polices sont embarquées dans le fichier, en une seule graisse chacune. Kiwi Maru est réduite aux caractères latins. Galindo reste entière, car sa licence réserve son nom à la version d'origine.
 
-### Hierarchy
+### Hiérarchie
 - **Display** : le score en cours, sans jamais dépasser 28 % de la largeur de sa colonne : six chiffres y tiennent. En fin de partie, il monte à `clamp(2.75rem, 8vh, 4.25rem)`.
 - **Headline** : titre d'un dialogue. Celui des scores va jusqu'à 2.75rem.
 - **Title** : boutons et sous-titres. Les liens du menu sont à 1.5rem.
 - **Body** : phrases, consignes, lignes de tableau.
-- **Label** : précisions, dates, texte du prochain palier, souvent en papier doux. Celui du palier rétrécit avec sa colonne (`min(0.9375rem, 5.1cqi)`) pour tenir sur une ligne.
+- **Label** : précisions, dates, texte du prochain palier, souvent en papier doux. Celui du palier rétrécit avec sa colonne (`min(0.9375rem, 5.1cqi)`) pour tenir sur une ligne. Dans une colonne de 267px ou moins, il en occupe toujours deux.
 
-### Named Rules
+### Règles
 **La règle des deux voix.** Galindo pour ce qui se repère (titres, boutons, nombres, touches, noms d'objets), Kiwi Maru pour ce qui se lit. Pas de gras simulé : l'insistance passe par Galindo ou par le jaune.
 
 **La règle de la casse.** Le texte s'écrit en casse normale, jamais tout en capitales.
 
-## Layout
+## Mise en page
 
 L'accueil et les scores sont des étiquettes pleine fenêtre, à `clamp(12px, 2.6vmin, 26px)` du bord. L'accueil a deux cases séparées par un filet : le nom et le menu à gauche (38 %, 330px au moins), la pile d'astres à droite.
 
@@ -176,13 +176,13 @@ Il n'y a pas d'échelle d'espacement fixe : les marges suivent la fenêtre avec 
 
 **La règle de la boîte dégagée.** Rien ne recouvre un astre qui déborde, ni celui que tient le satellite, ni l'astre suivant. Les messages courts se posent tout en haut de la zone de jeu, sur une ligne : ils ne couvrent un instant que le satellite.
 
-## Elevation & Depth
+## Relief et profondeur
 
 Aucune ombre portée, aucun flou, aucun halo. La profondeur vient de trois choses : la nuit profonde dans la boîte, les filets autour des étiquettes, et un voile tramé derrière les dialogues (points de nuit profonde tous les 6px, sur un aplat à 60 %).
 
 **La règle du calage.** La plaque de couleur d'un bouton est imprimée 3px à côté de son filet. Ce n'est pas une ombre : c'est le fond du bouton, et il se cale sous le filet au survol. Dans l'interface, seuls les boutons l'ont ; le logo a le sien, plus léger, dans sa trame.
 
-## Shapes
+## Formes
 
 - **Angles** : droits pour tous les cadres, boutons, champs et dialogues. Seule la tête d'une allumette est ovale (jauge, curseurs).
 - **Filets** : 3px de papier pour une étiquette, doublés d'un filet de 1px ; 2px pour un bouton ou un objet ; 1px en nuit claire pour séparer des lignes.
@@ -190,7 +190,7 @@ Aucune ombre portée, aucun flou, aucun halo. La profondeur vient de trois chose
 - **Icônes** : dessinées dans une grille de 48. Les objets ont des aplats d'encre, et un trait nuit autour des formes pleines. Pause, fermer et retour sont des silhouettes un peu irrégulières, d'une seule couleur.
 - **Logo** : « Pil » posé sur « astre », lettres de papier un peu penchées, trame vermillon vers le bas. Le point du i est Pluton, vivant.
 
-## Components
+## Composants
 
 ### Boutons
 - **Principal, danger, neutre** : même forme, seule la plaque change (jaune, vermillon, nuit claire).
@@ -199,7 +199,7 @@ Aucune ombre portée, aucun flou, aucun halo. La profondeur vient de trois chose
 - **Bouton icône** : 48px, papier, jaune au survol.
 
 ### Étiquettes : dialogues et fin de partie
-Double filet de papier sur fond nuit, largeur de 430, 520 ou 960px selon le contenu. L'étiquette arrive en 0,28 s, depuis 96 % de sa taille. En fin de partie, le plus grand astre atteint est posé à cheval sur le bord haut.
+Double filet de papier sur fond nuit, largeur de 430, 520 ou 960px selon le contenu. L'étiquette arrive en 0,28 s, depuis 96 % de sa taille. L'étiquette de fin de partie fait 452px et arrive en 0,32 s, avec le plus grand astre atteint posé à cheval sur son bord haut.
 
 ### Objets
 Un cadre nuit claire avec l'icône, le nom, la touche et trois allumettes. Le cadre passe au papier au survol, au jaune pendant l'usage. Une allumette dépensée devient un pointillé. Une réserve vide met l'icône en gris. Un refus secoue le cadre.
@@ -260,9 +260,9 @@ Un astre se dessine sur un disque de rayon 1, qui est aussi son disque de collis
 - **Gouttes** : elles rétrécissent sans pâlir.
 - **Animations réduites** : ni secousses, ni gouttes, ni rebonds, ni encres décalées, ni éclat de supernova. Les expressions, les points gagnés et les couronnes restent.
 
-## Do's and Don'ts
+## À faire et à éviter
 
-### Do:
+### À faire
 - **Toujours** partir d'une étiquette pour un nouvel écran : fond nuit, double filet de papier, titre en Galindo.
 - **Toujours** garder le jaune pour l'action attendue ou l'élément à remarquer.
 - **Toujours** rendre une ombre ou un fondu par des points de trame.
@@ -270,7 +270,7 @@ Un astre se dessine sur un disque de rayon 1, qui est aussi son disque de collis
 - **Toujours** prévoir la version sans mouvement d'un nouvel effet.
 - **Toujours** garder un nom lu par les lecteurs d'écran quand un texte quitte la vue.
 
-### Don't:
+### À éviter
 - **Jamais** d'ombre portée, de halo, de flou ni de verre dépoli.
 - **Jamais** de dégradé lisse comme décor. Le seul fondu est celui qui signale la suite d'un texte long, et il est tramé.
 - **Jamais** de cadre, de bouton ni de champ aux coins arrondis.

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from 'playwright';
 import { afterEach, expect, test } from 'vitest';
 import { inscrire } from '../../src/jeu/palmares.ts';
@@ -24,6 +25,14 @@ test('le fichier s’ouvre par double-clic : hors ligne, polices comprises, sans
   await page.waitForTimeout(1500);
   expect(jeu.requetes.filter((url) => !/^(file|data|blob):/.test(url))).toEqual([]);
   expect(jeu.plaintes).toEqual([]);
+});
+
+test('le fichier livré porte la licence du jeu et celles de ce qu’il embarque', async () => {
+  jeu = await ouvrir();
+  const livre = readFileSync('Pilastre.html', 'utf8');
+  for (const licence of ['LICENSE', 'node_modules/planck/LICENSE.txt', 'src/ui/polices/LICENCE-galindo.txt', 'src/ui/polices/LICENCE-kiwi-maru.txt']) {
+    expect(livre.includes(readFileSync(licence, 'utf8').trim()), licence).toBe(true);
+  }
 });
 
 test('les règles s’affichent à la première partie seulement, et restent consultables', async () => {

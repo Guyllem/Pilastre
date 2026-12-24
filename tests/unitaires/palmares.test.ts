@@ -4,6 +4,7 @@ import {
   inscrire,
   lirePalmares,
   record,
+  scoreMoyen,
   type ResultatPartie,
 } from '../../src/jeu/palmares.ts';
 import { PALMARES_VIDE } from './outils.ts';
@@ -62,6 +63,12 @@ describe('palmarès', () => {
       duree: 290,
       plusGrand: 7,
     });
+  });
+
+  test('le score moyen porte sur toutes les parties, et vaut zéro tant qu’aucune n’est comptée', () => {
+    const { palmares } = inscrire(inscrire(PALMARES_VIDE, resultat(100)).palmares, resultat(301));
+    expect(scoreMoyen(palmares.stats)).toBe(200.5);
+    expect(scoreMoyen(PALMARES_VIDE.stats)).toBe(0);
   });
 
   test('une partie sans aucun point compte dans les statistiques mais pas au tableau', () => {

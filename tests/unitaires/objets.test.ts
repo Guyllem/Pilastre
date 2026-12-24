@@ -157,11 +157,11 @@ describe('regagner des objets', () => {
   test('franchir un palier donne l’objet annoncé, une seule fois', () => {
     const partie = partieAvec({ astres: deuxJupiters, score: palier(0) - 1, palier: 0 });
     const annonce = partie.prochainPalier;
-    expect(annonce).toEqual({ points: palier(0), objet: OBJETS[0] });
+    expect(annonce).toEqual({ depart: 0, points: palier(0), objet: OBJETS[0] });
     const gagnes = deType(avancerDe(partie, 0.5), 'objetGagne');
     expect(gagnes).toEqual([{ type: 'objetGagne', objet: annonce.objet }]);
     expect(partie.objets[annonce.objet!]).toBe(2);
-    expect(partie.prochainPalier).toEqual({ points: palier(1), objet: OBJETS[1] });
+    expect(partie.prochainPalier).toEqual({ depart: palier(0), points: palier(1), objet: OBJETS[1] });
   });
 
   test('un objet déjà au maximum laisse sa place au suivant', () => {

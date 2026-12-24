@@ -1,11 +1,15 @@
 import { chromium, type Browser, type Page } from 'playwright';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, inject, test } from 'vitest';
 import { createServer, type ViteDevServer } from 'vite';
 import type * as Banc from './banc-astres.ts';
+import { LANCEMENT } from './outils.ts';
 
 declare const banc: typeof Banc;
 
 const [TERRE, URANUS, SATURNE, SOLEIL] = [6, 8, 9, 11] as const;
+
+/** Saut toléré quand des yeux se ferment. Dessinés sans carte graphique, les traits fins sautent un peu plus. */
+const SAUT_MAX = inject('sansCarteGraphique') ? 10 : 4;
 
 let serveur: ViteDevServer;
 let navigateur: Browser;
@@ -19,7 +23,7 @@ beforeAll(async () => {
     server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
   });
   await serveur.listen();
-  navigateur = await chromium.launch({ channel: 'chrome' });
+  navigateur = await chromium.launch(LANCEMENT);
   page = await navigateur.newPage();
   const body = '<!doctype html><script type="module">import * as banc from "/tests/navigateur/banc-astres.ts"; window.banc = banc;</script>';
   await page.route('**/planche-vide', (route) => route.fulfill({ contentType: 'text/html', body }));
@@ -63,7 +67,7 @@ test('seuls les anneaux et les flammes débordent du disque', async () => {
 
 test('des yeux qui se ferment peu à peu ne sautent jamais d’une forme à l’autre', async () => {
   for (const { niveau, ouverture, saut } of await page.evaluate(() => banc.sautsDePaupieres())) {
-    expect(saut, `niveau ${niveau}, ouverture ${ouverture.toFixed(2)}`).toBeLessThan(4);
+    expect(saut, `niveau ${niveau}, ouverture ${ouverture.toFixed(2)}`).toBeLessThan(SAUT_MAX);
   }
 });
 

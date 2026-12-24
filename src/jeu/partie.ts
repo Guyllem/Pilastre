@@ -177,9 +177,13 @@ export class Partie {
     return borner(this.#visee, rayon, LARGEUR - rayon);
   }
 
-  /** Prochain palier de score et objet qu'il rendra (`null` si les réserves sont pleines). */
-  get prochainPalier(): { points: number; objet: Objet | null } {
-    return { points: palier(this.#palier), objet: objetARendre(this.#objets, this.#tour) };
+  /** Prochain palier de score, celui dont on part, et l'objet qu'il rendra (`null` si les réserves sont pleines). */
+  get prochainPalier(): { depart: number; points: number; objet: Objet | null } {
+    return {
+      depart: this.#palier === 0 ? 0 : palier(this.#palier - 1),
+      points: palier(this.#palier),
+      objet: objetARendre(this.#objets, this.#tour),
+    };
   }
 
   /** De 0 (rien ne dépasse) à 1 (défaite). */

@@ -1,5 +1,5 @@
 import { fiche } from '../../jeu/niveaux.ts';
-import type { Palmares } from '../../jeu/palmares.ts';
+import { scoreMoyen, type Palmares } from '../../jeu/palmares.ts';
 import type { DessinAstres } from '../../rendu/astres/contrat.ts';
 import { Vignette } from '../../rendu/vignette.ts';
 import { el } from '../dom.ts';
@@ -80,7 +80,7 @@ export class EcranScores {
           ...(
             [
               ['Parties jouées', nombre(stats.parties)],
-              ['Score moyen', nombre(stats.points / stats.parties)],
+              ['Score moyen', nombre(scoreMoyen(stats))],
               ['Plus grand astre', stats.plusGrand ? fiche(stats.plusGrand).nom : 'aucun'],
               ['Astres lâchés', nombre(stats.lachers)],
               ['Fusions', nombre(stats.fusions)],

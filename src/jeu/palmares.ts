@@ -40,6 +40,11 @@ export function record(palmares: Palmares): number {
   return palmares.meilleures[0]?.score ?? 0;
 }
 
+/** Moyenne des points par partie, zéro tant qu'aucune n'est comptée. */
+export function scoreMoyen({ points, parties }: Statistiques): number {
+  return parties === 0 ? 0 : points / parties;
+}
+
 export function ecartAuRecord(score: number, recordAvant: number): Ecart {
   if (score === 0) return { type: 'aucun' };
   if (recordAvant === 0) return { type: 'premier' };
