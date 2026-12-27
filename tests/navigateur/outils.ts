@@ -22,7 +22,7 @@ interface Options {
   hauteur?: number;
   /** Dossier de profil : le navigateur garde ses données d'une ouverture à l'autre. */
   profil?: string;
-  /** Contenu de départ du stockage local, posé une seule fois par contexte. */
+  /** Contenu de départ du stockage local, posé avant d'ouvrir le jeu. */
   donnees?: Record<string, unknown>;
   /** Fait défiler le temps du jeu environ vingt fois plus vite, sans rien changer à son code. */
   accelere?: boolean;
@@ -48,11 +48,7 @@ afterAll(async () => {
   await (await navigateur)?.close();
 });
 
-/**
- * Dossier pour un vrai profil de Chrome, comme celui d'un joueur. Il en faut un dès qu'un test ouvre deux
- * fenêtres : dans un Chrome tout juste lancé, la première page d'un profil temporaire écrit parfois dans
- * un stockage que les autres ne voient pas.
- */
+/** Dossier pour un vrai profil de Chrome, dont les données survivent à la fermeture du navigateur. */
 export const creerProfil = (): string => mkdtempSync(join(tmpdir(), 'pilastre-'));
 
 export const effacerProfil = (profil: string): void => rmSync(profil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -62,18 +58,13 @@ export async function ouvrir({ largeur = 1280, hauteur = 720, profil, donnees, a
   const contexte = profil
     ? await chromium.launchPersistentContext(profil, { ...LANCEMENT, viewport })
     : await (await (navigateur ??= chromium.launch(LANCEMENT))).newContext({ viewport, hasTouch: tactile });
-  if (donnees) {
-    await contexte.addInitScript((entrees) => {
-      if (localStorage.getItem('essai.pose')) return;
-      localStorage.setItem('essai.pose', '1');
-      for (const [cle, valeur] of Object.entries(entrees)) localStorage.setItem(cle, JSON.stringify(valeur));
-    }, donnees);
-  }
+  const page = contexte.pages()[0] ?? (await contexte.newPage());
+  if (donnees) await poserLesDonnees(page, donnees);
   await contexte.addInitScript(noterLesSauvegardes);
   if (accelere || manuelle) await contexte.addInitScript(tenirLHorloge, accelere);
 
   const jeu: Jeu = {
-    page: contexte.pages()[0] ?? (await contexte.newPage()),
+    page,
     contexte,
     plaintes: [],
     requetes: [],
@@ -83,6 +74,17 @@ export async function ouvrir({ largeur = 1280, hauteur = 720, profil, donnees, a
   await jeu.page.goto(ADRESSE);
   await jeu.page.waitForSelector('.menu .principal');
   return jeu;
+}
+
+/**
+ * Remplit le stockage depuis un autre fichier du dossier, une fois celui-ci chargé : il est commun à tous.
+ * Un script qui y toucherait dès la création de la page recevrait parfois de Chrome un stockage à part.
+ */
+async function poserLesDonnees(page: Page, donnees: Record<string, unknown>): Promise<void> {
+  await page.goto(pathToFileURL(resolve('LICENSE')).href);
+  await page.evaluate((entrees) => {
+    for (const [cle, valeur] of Object.entries(entrees)) localStorage.setItem(cle, JSON.stringify(valeur));
+  }, donnees);
 }
 
 /** Note tout ce que la page écrit d'inquiétant et tout ce qu'elle va chercher. */
